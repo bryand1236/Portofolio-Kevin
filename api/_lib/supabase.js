@@ -61,6 +61,30 @@ async function handleResource(req, res, table, requiredFields) {
     return res.status(201).json(data);
   }
 
+  if (req.method === 'PATCH') {
+    if (!isAuthorized(req)) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    const id = req.query?.id || req.body?.id;
+    if (!id) {
+      return res.status(400).json({ error: 'Missing id parameter' });
+    }
+
+    const updates = { ...(req.body || {}) };
+    delete updates.id;
+
+    const { data, error } = await supabase
+      .from(table)
+      .update(updates)
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (error) return res.status(500).json({ error: error.message });
+    return res.status(200).json(data);
+  }
+
   if (req.method === 'DELETE') {
     if (!isAuthorized(req)) {
       return res.status(401).json({ error: 'Unauthorized' });
@@ -76,7 +100,7 @@ async function handleResource(req, res, table, requiredFields) {
     return res.status(200).json({ deleted: true, id });
   }
 
-  res.setHeader('Allow', ['GET', 'POST', 'DELETE']);
+  res.setHeader('Allow', ['GET', 'POST', 'PATCH', 'DELETE']);
   return res.status(405).json({ error: `Method ${req.method} not allowed` });
 }
 
