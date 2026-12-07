@@ -1707,4 +1707,92 @@ document.addEventListener('DOMContentLoaded', () => {
       startAutoCycle();
     });
   }
+
+  // ── Load dynamic projects & certificates from Supabase API ─────────────
+  (async function loadDynamicPortfolio() {
+    try {
+      const projRes = await fetch('/api/projects');
+      if (projRes.ok) {
+        const dbProjects = await projRes.json();
+        if (Array.isArray(dbProjects) && dbProjects.length > 0) {
+          const filterTabs = document.querySelector('.filter-tabs');
+          dbProjects.forEach((p) => {
+            WORKS_DATA.push({
+              id: `db-${p.id}`,
+              cat: p.cat,
+              catLabel: p.cat_label || p.cat,
+              title: p.title,
+              subtitle: p.subtitle || p.cat_label || '',
+              desc: p.desc,
+              img: p.img || ''
+            });
+            if (filterTabs && !filterTabs.querySelector(`[data-filter="${p.cat}"]`)) {
+              const btn = document.createElement('button');
+              btn.className = 'filter-btn';
+              btn.dataset.filter = p.cat;
+              btn.textContent = p.cat_label || p.cat;
+              btn.addEventListener('click', () => {
+                filterTabs.querySelectorAll('.filter-btn').forEach((b) => b.classList.remove('active'));
+                btn.classList.add('active');
+                renderCarousel(p.cat, 0, true);
+              });
+              filterTabs.appendChild(btn);
+            }
+          });
+          const allBtn = document.querySelector('.filter-btn[data-filter="all"]');
+          if (allBtn) allBtn.textContent = `All Projects (${WORKS_DATA.length})`;
+          renderCarousel('all', 0, false);
+        }
+      }
+    } catch (e) {
+      console.warn('Could not load dynamic projects:', e);
+    }
+
+    try {
+      const certRes = await fetch('/api/certificates');
+      if (certRes.ok) {
+        const dbCerts = await certRes.json();
+        const grid = document.getElementById('achievement-grid');
+        if (grid && Array.isArray(dbCerts) && dbCerts.length > 0) {
+          dbCerts.forEach((c) => {
+            const article = document.createElement('article');
+            article.className = 'cert-card';
+            article.dataset.year = c.issuer || 'Penghargaan';
+            article.dataset.title = c.title || '';
+            article.dataset.ref = c.ref || '';
+            article.dataset.date = c.date || '';
+            article.innerHTML = `
+              <div class="cert-hanger-clip" aria-hidden="true">
+                <span class="clip-ring"></span>
+                <span class="clip-body"></span>
+              </div>
+              <div class="cert-inner-frame">
+                <div class="cert-image-wrap">
+                  <img src="${c.img || ''}" alt="${c.title || ''}" loading="lazy" />
+                  <div class="cert-overlay">
+                    <span class="cert-badge">${c.issuer || 'Penghargaan'}</span>
+                    <button class="cert-action-btn" type="button" title="Inspect Certificate Details">
+                      <i class="bi bi-zoom-in"></i>
+                    </button>
+                  </div>
+                </div>
+                <div class="cert-info">
+                  <h3 class="cert-title">${c.title || ''}</h3>
+                  <p class="cert-meta">${[c.ref, c.date].filter(Boolean).join(' • ')}</p>
+                </div>
+              </div>
+            `;
+            grid.appendChild(article);
+          });
+          const allCertBtn = document.querySelector('.achieve-filter-btn[data-filter="all"]');
+          if (allCertBtn) {
+            const total = grid.querySelectorAll('.cert-card').length;
+            allCertBtn.textContent = `All Certificates (${total})`;
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('Could not load dynamic certificates:', e);
+    }
+  })();
 });
