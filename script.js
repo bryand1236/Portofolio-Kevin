@@ -1739,8 +1739,18 @@ document.addEventListener('DOMContentLoaded', () => {
               filterTabs.appendChild(btn);
             }
           });
-          const allBtn = document.querySelector('.filter-btn[data-filter="all"]');
-          if (allBtn) allBtn.textContent = `All Projects (${WORKS_DATA.length})`;
+          const counts = WORKS_DATA.reduce((acc, item) => {
+            acc[item.cat] = (acc[item.cat] || 0) + 1;
+            return acc;
+          }, {});
+          if (filterTabs) {
+            filterTabs.querySelectorAll('.filter-btn').forEach((btn) => {
+              const cat = btn.dataset.filter;
+              const baseLabel = btn.textContent.replace(/\s*\(\d+\)$/, '');
+              const count = cat === 'all' ? WORKS_DATA.length : (counts[cat] || 0);
+              btn.textContent = `${baseLabel} (${count})`;
+            });
+          }
           renderCarousel('all', 0, false);
         }
       }
