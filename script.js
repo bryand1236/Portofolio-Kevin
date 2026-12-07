@@ -1683,9 +1683,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ── Load dynamic projects & certificates from Supabase API ─────────────
   (async function loadDynamicPortfolio() {
+    const [projSettled, certSettled] = await Promise.allSettled([
+      fetch('/api/projects'),
+      fetch('/api/certificates')
+    ]);
+
     try {
-      const projRes = await fetch('/api/projects');
-      if (projRes.ok) {
+      const projRes = projSettled.status === 'fulfilled' ? projSettled.value : null;
+      if (projRes && projRes.ok) {
         const dbProjects = await projRes.json();
         if (Array.isArray(dbProjects) && dbProjects.length > 0) {
           const filterTabs = document.querySelector('.filter-tabs');
@@ -1732,8 +1737,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     try {
-      const certRes = await fetch('/api/certificates');
-      if (certRes.ok) {
+      const certRes = certSettled.status === 'fulfilled' ? certSettled.value : null;
+      if (certRes && certRes.ok) {
         const dbCerts = await certRes.json();
         const grid = document.getElementById('achievement-grid');
         if (grid && Array.isArray(dbCerts) && dbCerts.length > 0) {
@@ -1751,7 +1756,7 @@ document.addEventListener('DOMContentLoaded', () => {
               </div>
               <div class="cert-inner-frame">
                 <div class="cert-image-wrap">
-                  <img src="${c.img || ''}" alt="${c.title || ''}" class="cert-img" loading="lazy" />
+                  <img src="${c.img || ''}" alt="${c.title || ''}" class="cert-img" loading="lazy" decoding="async" />
                   <div class="cert-badge-floating gold">
                     <i class="bi bi-patch-check-fill"></i>
                     <span>${c.issuer || 'VERIFIED'}</span>
