@@ -40,8 +40,8 @@
 
 html {
   font-size: 16px;
-  scroll-snap-type: y proximity;
-  scroll-behavior:smooth;
+  scroll-snap-type: none;
+  scroll-behavior: smooth;
   scroll-padding-top: 24px;
 }
 
