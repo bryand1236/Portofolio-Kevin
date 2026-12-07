@@ -1800,4 +1800,60 @@ document.addEventListener('DOMContentLoaded', () => {
       console.warn('Could not load dynamic certificates:', e);
     }
   })();
+
+  // ── Subtle Admin Login Trigger & Session Toggle ────────────────────────
+  (function initAdminTrigger() {
+    const trigger = document.getElementById('admin-login-trigger');
+    const modal = document.getElementById('admin-login-modal');
+    const closeBtn = document.getElementById('admin-modal-close');
+    const form = document.getElementById('admin-login-form');
+    const secretInput = document.getElementById('admin-secret-input');
+    const loggedInActions = document.getElementById('admin-logged-in-actions');
+    const logoutBtn = document.getElementById('admin-logout-btn');
+    if (!trigger || !modal) return;
+
+    function syncAdminUI() {
+      const isLoggedIn = Boolean(sessionStorage.getItem('admin_secret'));
+      document.querySelectorAll('.admin-only-btn').forEach((el) => {
+        el.style.display = isLoggedIn ? 'inline-flex' : 'none';
+      });
+      trigger.style.opacity = isLoggedIn ? '0.85' : '0.25';
+      trigger.innerHTML = isLoggedIn ? '<i class="bi bi-unlock-fill"></i>' : '<i class="bi bi-lock-fill"></i>';
+      if (form && loggedInActions) {
+        form.style.display = isLoggedIn ? 'none' : 'grid';
+        loggedInActions.style.display = isLoggedIn ? 'grid' : 'none';
+      }
+    }
+
+    trigger.addEventListener('click', () => {
+      syncAdminUI();
+      modal.style.display = 'flex';
+    });
+    if (closeBtn) closeBtn.addEventListener('click', () => { modal.style.display = 'none'; });
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) modal.style.display = 'none';
+    });
+
+    if (form) {
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const val = secretInput.value.trim();
+        if (!val) return;
+        sessionStorage.setItem('admin_secret', val);
+        secretInput.value = '';
+        syncAdminUI();
+        modal.style.display = 'none';
+      });
+    }
+
+    if (logoutBtn) {
+      logoutBtn.addEventListener('click', () => {
+        sessionStorage.removeItem('admin_secret');
+        syncAdminUI();
+        modal.style.display = 'none';
+      });
+    }
+
+    syncAdminUI();
+  })();
 });

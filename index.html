@@ -59,9 +59,11 @@
     <button class="side-nav-toggle-tab" id="side-nav-toggle-tab" title="Toggle Navigation" aria-label="Toggle Navigation">
       <i class="bi bi-chevron-left" id="side-nav-arrow"></i>
     </button>
-    <div class="side-nav-header">
+    <div class="side-nav-header" style="display:flex;align-items:center;">
       <span class="side-nav-logo">KEVIN. H.</span>
-      
+      <button id="admin-login-trigger" type="button" title="Admin" aria-label="Admin Login" style="background:none;border:none;color:inherit;opacity:0.25;cursor:pointer;font-size:0.85rem;padding:4px;margin-left:auto;transition:opacity 0.2s;">
+        <i class="bi bi-lock-fill"></i>
+      </button>
     </div>
     <div class="side-nav-links">
       <a href="#hero" class="side-nav-link active" data-section="hero">
@@ -454,6 +456,7 @@
         <button class="filter-btn" data-filter="idcard">ID Card & Lanyard (2)</button>
         <button class="filter-btn" data-filter="mockup">Mockup (1)</button>
         <button class="filter-btn" data-filter="brochure">Infografis & Brosur (3)</button>
+        <a href="/admin.html#project-form" class="filter-btn admin-only-btn" style="display:none;text-decoration:none;">+ Add Project</a>
       </div>
 
       <!-- 3D Works Carousel Container -->
@@ -529,6 +532,7 @@
       <div class="achievement-filter-wrap">
         <div class="achievement-filter-tabs" role="tablist">
           <button class="achieve-filter-btn active" data-filter="all">All Certificates (4)</button>
+          <a href="/admin.html#cert-form" class="achieve-filter-btn admin-only-btn" style="display:none;text-decoration:none;">+ Add Certificate</a>
         </div>
       </div>
 
@@ -776,6 +780,24 @@
   </div>
 
   <!-- JavaScript -->
+  <!-- Subtle Admin Login Modal -->
+  <div id="admin-login-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.75);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:1rem;">
+    <div style="background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:12px;padding:1.5rem;width:100%;max-width:360px;box-shadow:0 20px 40px rgba(0,0,0,0.4);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+        <h3 style="margin:0;font-size:1.1rem;">Admin Access</h3>
+        <button id="admin-modal-close" type="button" style="background:none;border:none;color:#94a3b8;font-size:1.25rem;cursor:pointer;">&times;</button>
+      </div>
+      <form id="admin-login-form" style="display:grid;gap:0.75rem;">
+        <input id="admin-secret-input" type="password" placeholder="Enter ADMIN_SECRET" required style="width:100%;padding:0.6rem 0.75rem;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#f8fafc;font-size:0.95rem;" />
+        <button type="submit" style="padding:0.6rem 1rem;border:none;border-radius:6px;background:#38bdf8;color:#0f172a;font-weight:600;cursor:pointer;">Unlock Admin</button>
+      </form>
+      <div id="admin-logged-in-actions" style="display:none;gap:0.5rem;">
+        <a href="/admin.html" style="display:block;text-align:center;padding:0.6rem 1rem;border-radius:6px;background:#38bdf8;color:#0f172a;font-weight:600;text-decoration:none;">Open Full Admin Panel</a>
+        <button id="admin-logout-btn" type="button" style="padding:0.6rem 1rem;border:none;border-radius:6px;background:#ef4444;color:#fff;font-weight:600;cursor:pointer;">Log Out</button>
+      </div>
+    </div>
+  </div>
+
   <script defer src="script.js"></script>
 </body>
 
