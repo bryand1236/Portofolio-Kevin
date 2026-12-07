@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portfolio Admin</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 2rem 1rem;
+    }
+    .container { max-width: 900px; margin: 0 auto; display: grid; gap: 1.5rem; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem;
+    }
+    h1, h2 { margin: 0 0 1rem; }
+    h1 { font-size: 1.5rem; }
+    h2 { font-size: 1.15rem; color: var(--accent); }
+    form { display: grid; gap: 0.75rem; }
+    input, textarea {
+      width: 100%;
+      padding: 0.6rem 0.75rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+    label.row { display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; color: var(--muted); }
+    label.row input { width: auto; }
+    button {
+      padding: 0.6rem 1rem;
+      border: none;
+      border-radius: 6px;
+      background: var(--accent);
+      color: #0f172a;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.danger { background: var(--danger); color: #fff; padding: 0.35rem 0.75rem; font-size: 0.85rem; }
+    .list { display: grid; gap: 0.75rem; margin-top: 1rem; }
+    .item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      padding: 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--bg);
+    }
+    .item small { color: var(--muted); display: block; }
+    #status { font-size: 0.9rem; color: var(--accent); min-height: 1.2rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>Portfolio Admin</h1>
+      <input id="secret" type="password" placeholder="Enter ADMIN_SECRET" />
+      <div id="status"></div>
+    </div>
+
+    <div class="card">
+      <h2>Add Project</h2>
+      <form id="project-form">
+        <input name="title" placeholder="Title *" required />
+        <textarea name="description" rows="3" placeholder="Description *" required></textarea>
+        <input name="image_url" placeholder="Image URL" />
+        <input name="project_url" placeholder="Live Project URL" />
+        <input name="repo_url" placeholder="GitHub Repo URL" />
+        <input name="tags" placeholder="Tags (comma-separated, e.g. HTML, CSS, JS)" />
+        <label class="row"><input type="checkbox" name="featured" /> Featured project</label>
+        <button type="submit">Add Project</button>
+      </form>
+      <div id="projects-list" class="list"></div>
+    </div>
+
+    <div class="card">
+      <h2>Add Certificate</h2>
+      <form id="cert-form">
+        <input name="title" placeholder="Certificate Title *" required />
+        <input name="issuer" placeholder="Issuer (e.g. Coursera, Google) *" required />
+        <input name="issue_date" type="date" />
+        <input name="credential_url" placeholder="Credential URL" />
+        <input name="image_url" placeholder="Image URL" />
+        <button type="submit">Add Certificate</button>
+      </form>
+      <div id="certs-list" class="list"></div>
+    </div>
+  </div>
+
+  <script>
+    const secretInput = document.getElementById('secret');
+    const statusEl = document.getElementById('status');
+    secretInput.value = sessionStorage.getItem('admin_secret') || '';
+    secretInput.addEventListener('input', () => sessionStorage.setItem('admin_secret', secretInput.value));
+
+    function setStatus(msg, isError = false) {
+      statusEl.textContent = msg;
+      statusEl.style.color = isError ? '#ef4444' : '#38bdf8';
+    }
+
+    async function loadItems(endpoint, containerId, renderSubtitle) {
+      const res = await fetch(endpoint);
+      const items = await res.json();
+      const container = document.getElementById(containerId);
+      if (!Array.isArray(items)) return;
+
+      container.innerHTML = items.map(item => `
+        <div class="item">
+          <div>
+            <strong>${item.title}</strong>
+            <small>${renderSubtitle(item)}</small>
+          </div>
+          <button class="danger" onclick="deleteItem('${endpoint}', ${item.id})">Delete</button>
+        </div>
+      `).join('');
+    }
+
+    async function deleteItem(endpoint, id) {
+      const res = await fetch(`${endpoint}?id=${id}`, {
+        method: 'DELETE',
+        headers: { 'x-admin-secret': secretInput.value }
+      });
+      const data = await res.json();
+      if (!res.ok) return setStatus(data.error || 'Delete failed', true);
+      setStatus(`Deleted item #${id}`);
+      refreshAll();
+    }
+
+    document.getElementById('project-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const payload = {
+        title: fd.get('title'),
+        description: fd.get('description'),
+        image_url: fd.get('image_url') || null,
+        project_url: fd.get('project_url') || null,
+        repo_url: fd.get('repo_url') || null,
+        tags: fd.get('tags') ? fd.get('tags').split(',').map(t => t.trim()).filter(Boolean) : [],
+        featured: fd.get('featured') === 'on'
+      };
+      const res = await fetch('/api/projects', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-admin-secret': secretInput.value },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok) return setStatus(data.error || 'Failed to add project', true);
+      e.target.reset();
+      setStatus('Project added!');
+      refreshAll();
+    });
+
+    document.getElementById('cert-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const payload = {
+        title: fd.get('title'),
+        issuer: fd.get('issuer'),
+        issue_date: fd.get('issue_date') || null,
+        credential_url: fd.get('credential_url') || null,
+        image_url: fd.get('image_url') || null
+      };
+      const res = await fetch('/api/certificates', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-admin-secret': secretInput.value },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok) return setStatus(data.error || 'Failed to add certificate', true);
+      e.target.reset();
+      setStatus('Certificate added!');
+      refreshAll();
+    });
+
+    function refreshAll() {
+      loadItems('/api/projects', 'projects-list', p => p.description.slice(0, 80));
+      loadItems('/api/certificates', 'certs-list', c => `${c.issuer}${c.issue_date ? ' • ' + c.issue_date : ''}`);
+    }
+
+    refreshAll();
+  </script>
+</body>
+</html>
