@@ -457,6 +457,7 @@
         <button class="filter-btn" data-filter="mockup">Mockup (1)</button>
         <button class="filter-btn" data-filter="brochure">Infografis & Brosur (3)</button>
         <button id="open-add-project-modal" type="button" class="filter-btn admin-only-btn" style="display:none;">+ Add Project</button>
+        <button id="open-manage-modal" type="button" class="filter-btn admin-only-btn" style="display:none;">Manage Items</button>
       </div>
 
       <!-- 3D Works Carousel Container -->
@@ -831,6 +832,17 @@
         <input name="img_file" type="file" accept="image/*" style="width:100%;padding:0.5rem;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#f8fafc;" />
         <button type="submit" style="padding:0.65rem 1rem;border:none;border-radius:6px;background:#38bdf8;color:#0f172a;font-weight:600;cursor:pointer;">Add Certificate</button>
       </form>
+
+      <div id="inline-manage-panel" style="display:none;gap:1rem;">
+        <div>
+          <h4 style="margin:0 0 0.5rem;color:#38bdf8;font-size:0.95rem;">Projects</h4>
+          <div id="inline-manage-projects" style="display:grid;gap:0.5rem;"></div>
+        </div>
+        <div>
+          <h4 style="margin:0 0 0.5rem;color:#38bdf8;font-size:0.95rem;">Certificates</h4>
+          <div id="inline-manage-certs" style="display:grid;gap:0.5rem;"></div>
+        </div>
+      </div>
     </div>
   </div>
 
