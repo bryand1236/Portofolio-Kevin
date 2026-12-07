@@ -80,13 +80,18 @@
     <div class="card">
       <h2>Add Project</h2>
       <form id="project-form">
+        <select name="cat" required style="width:100%;padding:0.6rem 0.75rem;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:0.95rem;">
+          <option value="feed">Feed IG & Posters (feed)</option>
+          <option value="story">Instagram Stories (story)</option>
+          <option value="idcard">ID Card & Lanyard (idcard)</option>
+          <option value="mockup">Mockup (mockup)</option>
+          <option value="brochure">Infografis & Brosur (brochure)</option>
+        </select>
+        <input name="cat_label" placeholder="Category Label (e.g. Poster)" required />
         <input name="title" placeholder="Title *" required />
-        <textarea name="description" rows="3" placeholder="Description *" required></textarea>
-        <input name="image_url" placeholder="Image URL" />
-        <input name="project_url" placeholder="Live Project URL" />
-        <input name="repo_url" placeholder="GitHub Repo URL" />
-        <input name="tags" placeholder="Tags (comma-separated, e.g. HTML, CSS, JS)" />
-        <label class="row"><input type="checkbox" name="featured" /> Featured project</label>
+        <input name="subtitle" placeholder="Subtitle (e.g. Poster)" />
+        <textarea name="desc" rows="3" placeholder="Description (desc) *" required></textarea>
+        <input name="img" placeholder="Image URL or path (e.g. assets/images/works/...)" />
         <button type="submit">Add Project</button>
       </form>
       <div id="projects-list" class="list"></div>
@@ -149,13 +154,12 @@
       e.preventDefault();
       const fd = new FormData(e.target);
       const payload = {
+        cat: fd.get('cat'),
+        cat_label: fd.get('cat_label'),
         title: fd.get('title'),
-        description: fd.get('description'),
-        image_url: fd.get('image_url') || null,
-        project_url: fd.get('project_url') || null,
-        repo_url: fd.get('repo_url') || null,
-        tags: fd.get('tags') ? fd.get('tags').split(',').map(t => t.trim()).filter(Boolean) : [],
-        featured: fd.get('featured') === 'on'
+        subtitle: fd.get('subtitle') || null,
+        desc: fd.get('desc'),
+        img: fd.get('img') || null
       };
       const res = await fetch('/api/projects', {
         method: 'POST',
@@ -192,7 +196,7 @@
     });
 
     function refreshAll() {
-      loadItems('/api/projects', 'projects-list', p => p.description.slice(0, 80));
+      loadItems('/api/projects', 'projects-list', p => `${p.cat_label || p.cat} • ${(p.desc || '').slice(0, 60)}`);
       loadItems('/api/certificates', 'certs-list', c => `${c.issuer}${c.issue_date ? ' • ' + c.issue_date : ''}`);
     }
 

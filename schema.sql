@@ -1,15 +1,14 @@
 -- Portfolio Database Schema for Supabase (PostgreSQL)
 
--- 1. Projects table
+-- 1. Projects table (matches WORKS_DATA in script.js)
 create table if not exists public.projects (
   id bigint generated always as identity primary key,
+  cat text not null default 'feed',
+  cat_label text not null default 'Poster',
   title text not null,
-  description text not null,
-  image_url text,
-  project_url text,
-  repo_url text,
-  tags text[] default '{}',
-  featured boolean default false,
+  subtitle text,
+  "desc" text not null,
+  img text,
   created_at timestamptz default now() not null
 );
 
