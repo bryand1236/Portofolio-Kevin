@@ -1867,6 +1867,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const openProjBtn = document.getElementById('open-add-project-modal');
     const openCertBtn = document.getElementById('open-add-cert-modal');
     const openManageBtn = document.getElementById('open-manage-modal');
+    const openManageCertsBtn = document.getElementById('open-manage-certs-modal');
     let inlineEditProjectId = null;
     let inlineEditCertId = null;
 
@@ -1959,9 +1960,10 @@ document.addEventListener('DOMContentLoaded', () => {
       certs.forEach((c) => certBox.appendChild(renderRow(c, 'cert', '/api/certificates')));
     }
 
-    if (openProjBtn) openProjBtn.addEventListener('click', () => { inlineEditProjectId = null; openItemModal('project'); });
-    if (openCertBtn) openCertBtn.addEventListener('click', () => { inlineEditCertId = null; openItemModal('cert'); });
-    if (openManageBtn) openManageBtn.addEventListener('click', () => openItemModal('manage'));
+    if (openProjBtn) openProjBtn.addEventListener('click', (e) => { e.stopPropagation(); inlineEditProjectId = null; openItemModal('project'); });
+    if (openCertBtn) openCertBtn.addEventListener('click', (e) => { e.stopPropagation(); inlineEditCertId = null; openItemModal('cert'); });
+    if (openManageBtn) openManageBtn.addEventListener('click', (e) => { e.stopPropagation(); openItemModal('manage'); });
+    if (openManageCertsBtn) openManageCertsBtn.addEventListener('click', (e) => { e.stopPropagation(); openItemModal('manage'); });
     if (itemModalClose) itemModalClose.addEventListener('click', () => { itemModal.style.display = 'none'; });
     if (itemModal) {
       itemModal.addEventListener('click', (e) => {
