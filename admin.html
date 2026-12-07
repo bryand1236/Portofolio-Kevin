@@ -91,7 +91,7 @@
         <input name="title" placeholder="Title *" required />
         <input name="subtitle" placeholder="Subtitle (e.g. Poster)" />
         <textarea name="desc" rows="3" placeholder="Description (desc) *" required></textarea>
-        <input name="img" placeholder="Image URL or path (e.g. assets/images/works/...)" />
+        <input name="img_file" type="file" accept="image/*" />
         <button type="submit">Add Project</button>
       </form>
       <div id="projects-list" class="list"></div>
@@ -101,10 +101,10 @@
       <h2>Add Certificate</h2>
       <form id="cert-form">
         <input name="title" placeholder="Certificate Title *" required />
-        <input name="issuer" placeholder="Issuer (e.g. Coursera, Google) *" required />
-        <input name="issue_date" type="date" />
-        <input name="credential_url" placeholder="Credential URL" />
-        <input name="image_url" placeholder="Image URL" />
+        <input name="issuer" placeholder="Issuer / Category (e.g. Penghargaan) *" required />
+        <input name="ref" placeholder="Reference No. (e.g. 138/MSP-MS/III/2026)" />
+        <input name="date" placeholder="Date (e.g. 12 Maret 2026)" />
+        <input name="img_file" type="file" accept="image/*" />
         <button type="submit">Add Certificate</button>
       </form>
       <div id="certs-list" class="list"></div>
@@ -150,54 +150,84 @@
       refreshAll();
     }
 
+    async function uploadImage(file) {
+      if (!file || !file.size) return null;
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+      const res = await fetch('/api/upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-admin-secret': secretInput.value },
+        body: JSON.stringify({ filename: file.name, contentType: file.type, data: dataUrl })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Image upload failed');
+      return data.url;
+    }
+
     document.getElementById('project-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
-      const payload = {
-        cat: fd.get('cat'),
-        cat_label: fd.get('cat_label'),
-        title: fd.get('title'),
-        subtitle: fd.get('subtitle') || null,
-        desc: fd.get('desc'),
-        img: fd.get('img') || null
-      };
-      const res = await fetch('/api/projects', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-admin-secret': secretInput.value },
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json();
-      if (!res.ok) return setStatus(data.error || 'Failed to add project', true);
-      e.target.reset();
-      setStatus('Project added!');
-      refreshAll();
+      try {
+        setStatus('Uploading...');
+        const imgUrl = await uploadImage(fd.get('img_file'));
+        const payload = {
+          cat: fd.get('cat'),
+          cat_label: fd.get('cat_label'),
+          title: fd.get('title'),
+          subtitle: fd.get('subtitle') || null,
+          desc: fd.get('desc'),
+          img: imgUrl
+        };
+        const res = await fetch('/api/projects', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-admin-secret': secretInput.value },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) return setStatus(data.error || 'Failed to add project', true);
+        e.target.reset();
+        setStatus('Project added!');
+        refreshAll();
+      } catch (err) {
+        setStatus(err.message, true);
+      }
     });
 
     document.getElementById('cert-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
-      const payload = {
-        title: fd.get('title'),
-        issuer: fd.get('issuer'),
-        issue_date: fd.get('issue_date') || null,
-        credential_url: fd.get('credential_url') || null,
-        image_url: fd.get('image_url') || null
-      };
-      const res = await fetch('/api/certificates', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-admin-secret': secretInput.value },
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json();
-      if (!res.ok) return setStatus(data.error || 'Failed to add certificate', true);
-      e.target.reset();
-      setStatus('Certificate added!');
-      refreshAll();
+      try {
+        setStatus('Uploading...');
+        const imgUrl = await uploadImage(fd.get('img_file'));
+        const payload = {
+          title: fd.get('title'),
+          issuer: fd.get('issuer'),
+          ref: fd.get('ref') || null,
+          date: fd.get('date') || null,
+          img: imgUrl
+        };
+        const res = await fetch('/api/certificates', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-admin-secret': secretInput.value },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) return setStatus(data.error || 'Failed to add certificate', true);
+        e.target.reset();
+        setStatus('Certificate added!');
+        refreshAll();
+      } catch (err) {
+        setStatus(err.message, true);
+      }
     });
 
     function refreshAll() {
       loadItems('/api/projects', 'projects-list', p => `${p.cat_label || p.cat} • ${(p.desc || '').slice(0, 60)}`);
-      loadItems('/api/certificates', 'certs-list', c => `${c.issuer}${c.issue_date ? ' • ' + c.issue_date : ''}`);
+      loadItems('/api/certificates', 'certs-list', c => `${c.issuer}${c.date ? ' • ' + c.date : ''}`);
     }
 
     refreshAll();

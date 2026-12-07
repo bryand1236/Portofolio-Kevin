@@ -12,16 +12,21 @@ create table if not exists public.projects (
   created_at timestamptz default now() not null
 );
 
--- 2. Certificates table
+-- 2. Certificates table (matches cert-card in index.html)
 create table if not exists public.certificates (
   id bigint generated always as identity primary key,
   title text not null,
-  issuer text not null,
-  issue_date date,
-  credential_url text,
-  image_url text,
+  issuer text not null default 'Penghargaan',
+  ref text,
+  date text,
+  img text,
   created_at timestamptz default now() not null
 );
+
+-- 3. Public storage bucket for uploaded project & certificate images
+insert into storage.buckets (id, name, public)
+values ('portfolio-images', 'portfolio-images', true)
+on conflict (id) do nothing;
 
 -- 3. Enable Row Level Security (RLS)
 alter table public.projects enable row level security;
