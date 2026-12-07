@@ -1863,20 +1863,105 @@ document.addEventListener('DOMContentLoaded', () => {
     const inlineStatus = document.getElementById('inline-admin-status');
     const inlineProjForm = document.getElementById('inline-project-form');
     const inlineCertForm = document.getElementById('inline-cert-form');
+    const inlineManagePanel = document.getElementById('inline-manage-panel');
     const openProjBtn = document.getElementById('open-add-project-modal');
     const openCertBtn = document.getElementById('open-add-cert-modal');
+    const openManageBtn = document.getElementById('open-manage-modal');
+    let inlineEditProjectId = null;
+    let inlineEditCertId = null;
 
     function openItemModal(type) {
       if (!itemModal) return;
       inlineStatus.textContent = '';
       inlineProjForm.style.display = type === 'project' ? 'grid' : 'none';
       inlineCertForm.style.display = type === 'cert' ? 'grid' : 'none';
-      itemModalTitle.textContent = type === 'project' ? 'Add Project' : 'Add Certificate';
+      if (inlineManagePanel) inlineManagePanel.style.display = type === 'manage' ? 'grid' : 'none';
+      if (type === 'project') {
+        if (!inlineEditProjectId) inlineProjForm.reset();
+        inlineProjForm.querySelector('button[type="submit"]').textContent = inlineEditProjectId ? 'Save Changes' : 'Add Project';
+        itemModalTitle.textContent = inlineEditProjectId ? 'Edit Project' : 'Add Project';
+      } else if (type === 'cert') {
+        if (!inlineEditCertId) inlineCertForm.reset();
+        inlineCertForm.querySelector('button[type="submit"]').textContent = inlineEditCertId ? 'Save Changes' : 'Add Certificate';
+        itemModalTitle.textContent = inlineEditCertId ? 'Edit Certificate' : 'Add Certificate';
+      } else {
+        itemModalTitle.textContent = 'Manage Projects & Certificates';
+        loadManageLists();
+      }
       itemModal.style.display = 'flex';
     }
 
-    if (openProjBtn) openProjBtn.addEventListener('click', () => openItemModal('project'));
-    if (openCertBtn) openCertBtn.addEventListener('click', () => openItemModal('cert'));
+    async function loadManageLists() {
+      const projBox = document.getElementById('inline-manage-projects');
+      const certBox = document.getElementById('inline-manage-certs');
+      if (!projBox || !certBox) return;
+      const [pRes, cRes] = await Promise.all([fetch('/api/projects'), fetch('/api/certificates')]);
+      const projects = pRes.ok ? await pRes.json() : [];
+      const certs = cRes.ok ? await cRes.json() : [];
+
+      const renderRow = (item, type, endpoint) => {
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:0.5rem;padding:0.5rem;border:1px solid #334155;border-radius:6px;background:#0f172a;';
+        row.innerHTML = `<span style="font-size:0.85rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${item.title}</span>`;
+        const btns = document.createElement('div');
+        btns.style.cssText = 'display:flex;gap:0.35rem;flex-shrink:0;';
+
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.textContent = 'Edit';
+        editBtn.style.cssText = 'padding:0.25rem 0.55rem;font-size:0.75rem;border:none;border-radius:4px;background:#38bdf8;color:#0f172a;font-weight:600;cursor:pointer;';
+        editBtn.addEventListener('click', () => {
+          if (type === 'project') {
+            inlineEditProjectId = item.id;
+            inlineProjForm.category.value = item.cat || item.cat_label || '';
+            inlineProjForm.title.value = item.title || '';
+            inlineProjForm.subtitle.value = item.subtitle || '';
+            inlineProjForm.desc.value = item.desc || '';
+            openItemModal('project');
+          } else {
+            inlineEditCertId = item.id;
+            inlineCertForm.title.value = item.title || '';
+            inlineCertForm.issuer.value = item.issuer || '';
+            inlineCertForm.ref.value = item.ref || '';
+            inlineCertForm.date.value = item.date || '';
+            openItemModal('cert');
+          }
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.textContent = 'Delete';
+        delBtn.style.cssText = 'padding:0.25rem 0.55rem;font-size:0.75rem;border:none;border-radius:4px;background:#ef4444;color:#fff;font-weight:600;cursor:pointer;';
+        delBtn.addEventListener('click', async () => {
+          const secret = sessionStorage.getItem('admin_secret') || '';
+          const res = await fetch(`${endpoint}?id=${item.id}`, {
+            method: 'DELETE',
+            headers: { 'x-admin-secret': secret }
+          });
+          if (res.ok) {
+            location.reload();
+          } else {
+            const err = await res.json();
+            inlineStatus.style.color = '#ef4444';
+            inlineStatus.textContent = err.error || 'Delete failed';
+          }
+        });
+
+        btns.appendChild(editBtn);
+        btns.appendChild(delBtn);
+        row.appendChild(btns);
+        return row;
+      };
+
+      projBox.innerHTML = '';
+      projects.forEach((p) => projBox.appendChild(renderRow(p, 'project', '/api/projects')));
+      certBox.innerHTML = '';
+      certs.forEach((c) => certBox.appendChild(renderRow(c, 'cert', '/api/certificates')));
+    }
+
+    if (openProjBtn) openProjBtn.addEventListener('click', () => { inlineEditProjectId = null; openItemModal('project'); });
+    if (openCertBtn) openCertBtn.addEventListener('click', () => { inlineEditCertId = null; openItemModal('cert'); });
+    if (openManageBtn) openManageBtn.addEventListener('click', () => openItemModal('manage'));
     if (itemModalClose) itemModalClose.addEventListener('click', () => { itemModal.style.display = 'none'; });
     if (itemModal) {
       itemModal.addEventListener('click', (e) => {
@@ -1912,17 +1997,19 @@ document.addEventListener('DOMContentLoaded', () => {
           inlineStatus.textContent = 'Uploading...';
           const imgUrl = await uploadInlineImage(fd.get('img_file'), secret);
           const categoryVal = (fd.get('category') || '').trim();
-          const res = await fetch('/api/projects', {
-            method: 'POST',
+          const payload = {
+            cat: categoryVal.toLowerCase(),
+            cat_label: categoryVal,
+            title: fd.get('title'),
+            subtitle: fd.get('subtitle') || null,
+            desc: fd.get('desc')
+          };
+          if (imgUrl) payload.img = imgUrl;
+          const isEdit = inlineEditProjectId !== null;
+          const res = await fetch(isEdit ? `/api/projects?id=${inlineEditProjectId}` : '/api/projects', {
+            method: isEdit ? 'PATCH' : 'POST',
             headers: { 'Content-Type': 'application/json', 'x-admin-secret': secret },
-            body: JSON.stringify({
-              cat: categoryVal.toLowerCase(),
-              cat_label: categoryVal,
-              title: fd.get('title'),
-              subtitle: fd.get('subtitle') || null,
-              desc: fd.get('desc'),
-              img: imgUrl
-            })
+            body: JSON.stringify(payload)
           });
           const data = await res.json();
           if (!res.ok) throw new Error(data.error || 'Failed to add project');
@@ -1943,16 +2030,18 @@ document.addEventListener('DOMContentLoaded', () => {
           inlineStatus.style.color = '#38bdf8';
           inlineStatus.textContent = 'Uploading...';
           const imgUrl = await uploadInlineImage(fd.get('img_file'), secret);
-          const res = await fetch('/api/certificates', {
-            method: 'POST',
+          const payload = {
+            title: fd.get('title'),
+            issuer: fd.get('issuer'),
+            ref: fd.get('ref') || null,
+            date: fd.get('date') || null
+          };
+          if (imgUrl) payload.img = imgUrl;
+          const isEdit = inlineEditCertId !== null;
+          const res = await fetch(isEdit ? `/api/certificates?id=${inlineEditCertId}` : '/api/certificates', {
+            method: isEdit ? 'PATCH' : 'POST',
             headers: { 'Content-Type': 'application/json', 'x-admin-secret': secret },
-            body: JSON.stringify({
-              title: fd.get('title'),
-              issuer: fd.get('issuer'),
-              ref: fd.get('ref') || null,
-              date: fd.get('date') || null,
-              img: imgUrl
-            })
+            body: JSON.stringify(payload)
           });
           const data = await res.json();
           if (!res.ok) throw new Error(data.error || 'Failed to add certificate');
