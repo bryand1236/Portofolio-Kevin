@@ -456,7 +456,7 @@
         <button class="filter-btn" data-filter="idcard">ID Card & Lanyard (2)</button>
         <button class="filter-btn" data-filter="mockup">Mockup (1)</button>
         <button class="filter-btn" data-filter="brochure">Infografis & Brosur (3)</button>
-        <a href="/admin.html#project-form" class="filter-btn admin-only-btn" style="display:none;text-decoration:none;">+ Add Project</a>
+        <button id="open-add-project-modal" type="button" class="filter-btn admin-only-btn" style="display:none;">+ Add Project</button>
       </div>
 
       <!-- 3D Works Carousel Container -->
@@ -532,7 +532,7 @@
       <div class="achievement-filter-wrap">
         <div class="achievement-filter-tabs" role="tablist">
           <button class="achieve-filter-btn active" data-filter="all">All Certificates (4)</button>
-          <a href="/admin.html#cert-form" class="achieve-filter-btn admin-only-btn" style="display:none;text-decoration:none;">+ Add Certificate</a>
+          <button id="open-add-cert-modal" type="button" class="achieve-filter-btn admin-only-btn" style="display:none;">+ Add Certificate</button>
         </div>
       </div>
 
@@ -795,6 +795,42 @@
         <a href="/admin.html" style="display:block;text-align:center;padding:0.6rem 1rem;border-radius:6px;background:#38bdf8;color:#0f172a;font-weight:600;text-decoration:none;">Open Full Admin Panel</a>
         <button id="admin-logout-btn" type="button" style="padding:0.6rem 1rem;border:none;border-radius:6px;background:#ef4444;color:#fff;font-weight:600;cursor:pointer;">Log Out</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Inline Add Project / Certificate Modal -->
+  <div id="admin-item-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.75);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:1rem;">
+    <div style="background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:12px;padding:1.5rem;width:100%;max-width:440px;max-height:90vh;overflow-y:auto;box-shadow:0 20px 40px rgba(0,0,0,0.4);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+        <h3 id="admin-item-modal-title" style="margin:0;font-size:1.15rem;">Add Item</h3>
+        <button id="admin-item-modal-close" type="button" style="background:none;border:none;color:#94a3b8;font-size:1.25rem;cursor:pointer;">&times;</button>
+      </div>
+      <div id="inline-admin-status" style="font-size:0.9rem;margin-bottom:0.75rem;min-height:1.1rem;color:#38bdf8;"></div>
+
+      <form id="inline-project-form" style="display:none;gap:0.75rem;">
+        <input name="category" list="inline-category-options" placeholder="Category (e.g. feed, story, idcard, mockup, brochure) *" required style="width:100%;padding:0.6rem 0.75rem;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#f8fafc;" />
+        <datalist id="inline-category-options">
+          <option value="feed">Feed IG & Posters</option>
+          <option value="story">Instagram Stories</option>
+          <option value="idcard">ID Card & Lanyard</option>
+          <option value="mockup">Mockup</option>
+          <option value="brochure">Infografis & Brosur</option>
+        </datalist>
+        <input name="title" placeholder="Title *" required style="width:100%;padding:0.6rem 0.75rem;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#f8fafc;" />
+        <input name="subtitle" placeholder="Subtitle (e.g. Poster)" style="width:100%;padding:0.6rem 0.75rem;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#f8fafc;" />
+        <textarea name="desc" rows="3" placeholder="Description *" required style="width:100%;padding:0.6rem 0.75rem;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#f8fafc;"></textarea>
+        <input name="img_file" type="file" accept="image/*" style="width:100%;padding:0.5rem;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#f8fafc;" />
+        <button type="submit" style="padding:0.65rem 1rem;border:none;border-radius:6px;background:#38bdf8;color:#0f172a;font-weight:600;cursor:pointer;">Add Project</button>
+      </form>
+
+      <form id="inline-cert-form" style="display:none;gap:0.75rem;">
+        <input name="title" placeholder="Certificate Title *" required style="width:100%;padding:0.6rem 0.75rem;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#f8fafc;" />
+        <input name="issuer" placeholder="Issuer / Category (e.g. Penghargaan) *" required style="width:100%;padding:0.6rem 0.75rem;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#f8fafc;" />
+        <input name="ref" placeholder="Reference No. (e.g. 138/MSP-MS/III/2026)" style="width:100%;padding:0.6rem 0.75rem;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#f8fafc;" />
+        <input name="date" placeholder="Date (e.g. 12 Maret 2026)" style="width:100%;padding:0.6rem 0.75rem;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#f8fafc;" />
+        <input name="img_file" type="file" accept="image/*" style="width:100%;padding:0.5rem;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#f8fafc;" />
+        <button type="submit" style="padding:0.65rem 1rem;border:none;border-radius:6px;background:#38bdf8;color:#0f172a;font-weight:600;cursor:pointer;">Add Certificate</button>
+      </form>
     </div>
   </div>
 

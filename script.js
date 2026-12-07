@@ -1855,5 +1855,113 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     syncAdminUI();
+
+    // ── Inline Add Project / Certificate Popup ───────────────────────────
+    const itemModal = document.getElementById('admin-item-modal');
+    const itemModalTitle = document.getElementById('admin-item-modal-title');
+    const itemModalClose = document.getElementById('admin-item-modal-close');
+    const inlineStatus = document.getElementById('inline-admin-status');
+    const inlineProjForm = document.getElementById('inline-project-form');
+    const inlineCertForm = document.getElementById('inline-cert-form');
+    const openProjBtn = document.getElementById('open-add-project-modal');
+    const openCertBtn = document.getElementById('open-add-cert-modal');
+
+    function openItemModal(type) {
+      if (!itemModal) return;
+      inlineStatus.textContent = '';
+      inlineProjForm.style.display = type === 'project' ? 'grid' : 'none';
+      inlineCertForm.style.display = type === 'cert' ? 'grid' : 'none';
+      itemModalTitle.textContent = type === 'project' ? 'Add Project' : 'Add Certificate';
+      itemModal.style.display = 'flex';
+    }
+
+    if (openProjBtn) openProjBtn.addEventListener('click', () => openItemModal('project'));
+    if (openCertBtn) openCertBtn.addEventListener('click', () => openItemModal('cert'));
+    if (itemModalClose) itemModalClose.addEventListener('click', () => { itemModal.style.display = 'none'; });
+    if (itemModal) {
+      itemModal.addEventListener('click', (e) => {
+        if (e.target === itemModal) itemModal.style.display = 'none';
+      });
+    }
+
+    async function uploadInlineImage(file, secret) {
+      if (!file || !file.size) return null;
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+      const res = await fetch('/api/upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-admin-secret': secret },
+        body: JSON.stringify({ filename: file.name, contentType: file.type, data: dataUrl })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Image upload failed');
+      return data.url;
+    }
+
+    if (inlineProjForm) {
+      inlineProjForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const secret = sessionStorage.getItem('admin_secret') || '';
+        const fd = new FormData(e.target);
+        try {
+          inlineStatus.style.color = '#38bdf8';
+          inlineStatus.textContent = 'Uploading...';
+          const imgUrl = await uploadInlineImage(fd.get('img_file'), secret);
+          const categoryVal = (fd.get('category') || '').trim();
+          const res = await fetch('/api/projects', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-admin-secret': secret },
+            body: JSON.stringify({
+              cat: categoryVal.toLowerCase(),
+              cat_label: categoryVal,
+              title: fd.get('title'),
+              subtitle: fd.get('subtitle') || null,
+              desc: fd.get('desc'),
+              img: imgUrl
+            })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Failed to add project');
+          location.reload();
+        } catch (err) {
+          inlineStatus.style.color = '#ef4444';
+          inlineStatus.textContent = err.message;
+        }
+      });
+    }
+
+    if (inlineCertForm) {
+      inlineCertForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const secret = sessionStorage.getItem('admin_secret') || '';
+        const fd = new FormData(e.target);
+        try {
+          inlineStatus.style.color = '#38bdf8';
+          inlineStatus.textContent = 'Uploading...';
+          const imgUrl = await uploadInlineImage(fd.get('img_file'), secret);
+          const res = await fetch('/api/certificates', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-admin-secret': secret },
+            body: JSON.stringify({
+              title: fd.get('title'),
+              issuer: fd.get('issuer'),
+              ref: fd.get('ref') || null,
+              date: fd.get('date') || null,
+              img: imgUrl
+            })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Failed to add certificate');
+          location.reload();
+        } catch (err) {
+          inlineStatus.style.color = '#ef4444';
+          inlineStatus.textContent = err.message;
+        }
+      });
+    }
   })();
 });
