@@ -1045,45 +1045,18 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // Attach explicit click & touch handlers for View Full Screen and Inspect buttons
-    certCards.forEach((card) => {
-      // 1. Inspect button
-      const actionBtn = card.querySelector('.cert-action-btn');
-      if (actionBtn) {
-        actionBtn.addEventListener('click', (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          openCertModal(card);
-        });
-      }
-
-      // 2. View Full Screen button / pill
-      const viewPill = card.querySelector('.cert-view-pill');
-      if (viewPill) {
-        viewPill.addEventListener('click', (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          openCertModal(card);
-        });
-      }
-
-      // 3. Image wrap direct tap
-      const imgWrap = card.querySelector('.cert-image-wrap');
-      if (imgWrap) {
-        imgWrap.addEventListener('click', (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          openCertModal(card);
-        });
-      }
-
-      // 4. Fallback on entire card
-      card.addEventListener('click', (e) => {
+    const achievementGrid = document.getElementById('achievement-grid');
+    if (achievementGrid) {
+      achievementGrid.addEventListener('click', (e) => {
+        const card = e.target.closest('.cert-card');
+        if (!card) return;
         if (e.target.closest('.cert-action-btn') || e.target.closest('.cert-view-pill') || e.target.closest('.cert-image-wrap')) {
-          return;
+          e.preventDefault();
+          e.stopPropagation();
         }
         openCertModal(card);
       });
-    });
+    }
   })();
 
   // Carousel State
