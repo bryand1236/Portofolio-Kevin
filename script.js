@@ -1778,17 +1778,34 @@ document.addEventListener('DOMContentLoaded', () => {
               </div>
               <div class="cert-inner-frame">
                 <div class="cert-image-wrap">
-                  <img src="${c.img || ''}" alt="${c.title || ''}" loading="lazy" />
-                  <div class="cert-overlay">
-                    <span class="cert-badge">${c.issuer || 'Penghargaan'}</span>
-                    <button class="cert-action-btn" type="button" title="Inspect Certificate Details">
-                      <i class="bi bi-zoom-in"></i>
-                    </button>
+                  <img src="${c.img || ''}" alt="${c.title || ''}" class="cert-img" loading="lazy" />
+                  <div class="cert-badge-floating gold">
+                    <i class="bi bi-patch-check-fill"></i>
+                    <span>${c.issuer || 'VERIFIED'}</span>
+                  </div>
+                  <div class="cert-hover-overlay">
+                    <span class="cert-view-pill">
+                      <i class="bi bi-arrows-fullscreen"></i>
+                      <span>INSPECT FULL-RES</span>
+                    </span>
                   </div>
                 </div>
-                <div class="cert-info">
+                <div class="cert-dossier">
+                  <div class="cert-dossier-top">
+                    <span class="cert-date-chip"><i class="bi bi-calendar3"></i> ${c.date || ''}</span>
+                    <span class="cert-ref-stamp">${c.ref ? 'REF: #' + c.ref : ''}</span>
+                  </div>
                   <h3 class="cert-title">${c.title || ''}</h3>
-                  <p class="cert-meta">${[c.ref, c.date].filter(Boolean).join(' • ')}</p>
+                  <div class="cert-footer-meta">
+                    <div class="cert-issuer-info">
+                      <i class="bi bi-award-fill"></i>
+                      <span>${c.issuer || 'Penghargaan'}</span>
+                    </div>
+                    <button class="cert-action-btn" type="button" title="Inspect Certificate Details">
+                      <span>Inspect</span>
+                      <i class="bi bi-arrow-up-right-circle"></i>
+                    </button>
+                  </div>
                 </div>
               </div>
             `;
