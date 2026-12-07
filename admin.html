@@ -80,14 +80,14 @@
     <div class="card">
       <h2>Add Project</h2>
       <form id="project-form">
-        <select name="cat" required style="width:100%;padding:0.6rem 0.75rem;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:0.95rem;">
-          <option value="feed">Feed IG & Posters (feed)</option>
-          <option value="story">Instagram Stories (story)</option>
-          <option value="idcard">ID Card & Lanyard (idcard)</option>
-          <option value="mockup">Mockup (mockup)</option>
-          <option value="brochure">Infografis & Brosur (brochure)</option>
-        </select>
-        <input name="cat_label" placeholder="Category Label (e.g. Poster)" required />
+        <input name="category" list="category-options" placeholder="Category (e.g. feed, story, idcard, mockup, brochure) *" required />
+        <datalist id="category-options">
+          <option value="feed">Feed IG & Posters</option>
+          <option value="story">Instagram Stories</option>
+          <option value="idcard">ID Card & Lanyard</option>
+          <option value="mockup">Mockup</option>
+          <option value="brochure">Infografis & Brosur</option>
+        </datalist>
         <input name="title" placeholder="Title *" required />
         <input name="subtitle" placeholder="Subtitle (e.g. Poster)" />
         <textarea name="desc" rows="3" placeholder="Description (desc) *" required></textarea>
@@ -160,8 +160,7 @@
         if (!item) return;
         editingProjectId = id;
         const form = document.getElementById('project-form');
-        form.cat.value = item.cat || 'feed';
-        form.cat_label.value = item.cat_label || '';
+        form.category.value = item.cat || item.cat_label || '';
         form.title.value = item.title || '';
         form.subtitle.value = item.subtitle || '';
         form.desc.value = item.desc || '';
@@ -232,9 +231,10 @@
       try {
         setStatus('Uploading...');
         const imgUrl = await uploadImage(fd.get('img_file'));
+        const categoryVal = (fd.get('category') || '').trim();
         const payload = {
-          cat: fd.get('cat'),
-          cat_label: fd.get('cat_label'),
+          cat: categoryVal.toLowerCase(),
+          cat_label: categoryVal,
           title: fd.get('title'),
           subtitle: fd.get('subtitle') || null,
           desc: fd.get('desc')
