@@ -54,7 +54,11 @@ html {
 body {
   font-family: var(--font-display);
   background-color: var(--bg-canvas);
-  /* Interactive dot canvas replaces static bg-dots.jpg */
+  background-image:
+    radial-gradient(ellipse 80% 50% at 20% -10%, rgba(56, 189, 248, 0.16), transparent 60%),
+    radial-gradient(ellipse 60% 45% at 85% 15%, rgba(139, 92, 246, 0.14), transparent 55%),
+    radial-gradient(ellipse 70% 50% at 50% 105%, rgba(14, 165, 233, 0.12), transparent 60%);
+  background-attachment: fixed;
   color: var(--text-primary);
   line-height: 1.6;
   min-height: 100vh;
