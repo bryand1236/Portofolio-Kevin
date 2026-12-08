@@ -13,20 +13,26 @@
   let animId = null;
   let isRunning = false;
 
-  // Config
-  const DOT_SPACING = 24;
-  const DOT_RADIUS = 2.8;
-  const DOT_COLOR = getComputedStyle(document.documentElement).getPropertyValue('--dot-color').trim() || '#242424';
-  const DOT_ALPHA = 0.22;
+  // Config (Antigravity-style fine reactive dot grid)
+  const DOT_SPACING = 22;
+  const DOT_RADIUS = 1.5;
+  const ACTIVE_DOT_RADIUS = 1.5;
+  const DOT_COLOR = getComputedStyle(document.documentElement).getPropertyValue('--dot-color').trim() || '#000000';
+  const ACTIVE_DOT_COLOR = '#000000';
+  const DOT_ALPHA = 0.2;
   const REPEL_RADIUS = 160;
-  const REPEL_STRENGTH = 40;
-  const RETURN_SPEED = 0.045; // elastic return factor per frame
+  const REPEL_STRENGTH = 32;
+  const RETURN_SPEED = 0.06; // elastic return factor per frame
 
   let cols, rows, dots;
   let mouseX = -9999, mouseY = -9999;
+  let prevMouseX = -9999, prevMouseY = -9999;
+  const mouseTrail = [];
+  const MAX_TRAIL_POINTS = 16;
+  let cursorCharge = 1.0; // shrinks when shedding trail, grows back as trail is absorbed
 
   // Dynamic wandering repeller points moving slowly around the canvas
-  const NUM_WANDERERS = 120;
+  const NUM_WANDERERS = 40;
   let wanderers = [];
 
   // Spatial binning grid for 60fps performance with 100+ wandering points
@@ -168,9 +174,50 @@
     const my = mouseY + scrollY;
     const mouseActive = mx > -1000 && my > -1000;
 
-    // Batched rendering: set styles once and build a single path
+    // Shed trail points at previous position while moving; absorb trail back when still
+    if (mouseActive && (mouseX !== prevMouseX || mouseY !== prevMouseY)) {
+      const moved = prevMouseX > -1000 ? Math.hypot(mouseX - prevMouseX, mouseY - prevMouseY) : 0;
+      if (moved > 8) {
+        const prevPageX = prevMouseX;
+        const prevPageY = prevMouseY + scrollY;
+        const shed = Math.min(0.12, moved * 0.0025);
+        cursorCharge = Math.max(0.35, cursorCharge - shed);
+        mouseTrail.push({ x: prevPageX, y: prevPageY, life: 1.0, mass: shed, age: 0 });
+        if (mouseTrail.length > MAX_TRAIL_POINTS) mouseTrail.shift();
+      }
+      prevMouseX = mouseX;
+      prevMouseY = mouseY;
+    }
+
+    for (let t = mouseTrail.length - 1; t >= 0; t--) {
+      const tp = mouseTrail[t];
+      tp.age++;
+      if (mouseActive && tp.age > 8) {
+        // Trail points are pulled back toward the cursor to be absorbed
+        tp.x += (mx - tp.x) * 0.06;
+        tp.y += (my - tp.y) * 0.06;
+        if (Math.hypot(mx - tp.x, my - tp.y) < 16) {
+          cursorCharge = Math.min(1.0, cursorCharge + (tp.mass || 0.08));
+          mouseTrail.splice(t, 1);
+          continue;
+        }
+      }
+      tp.life *= 0.96;
+      if (tp.life < 0.05) mouseTrail.splice(t, 1);
+    }
+
+    // Gentle fallback recovery if trail evaporated off-screen
+    if (mouseTrail.length === 0) {
+      cursorCharge = Math.min(1.0, cursorCharge + 0.015);
+    }
+    const currentCursorRadius = REPEL_RADIUS * cursorCharge;
+
+    // Batched rendering: resting dots + highlighted cursor-reactive dots
+    const activeDots = [];
     ctx.fillStyle = DOT_COLOR;
     ctx.globalAlpha = DOT_ALPHA;
+    ctx.shadowColor = DOT_COLOR;
+    ctx.shadowBlur = 2.5;
     ctx.beginPath();
 
     for (let i = 0, len = dots.length; i < len; i++) {
@@ -184,20 +231,38 @@
       let totalPushX = 0;
       let totalPushY = 0;
       let isRepelled = false;
+      let isMouseNear = false;
 
-      // 1. Mouse repulsion
+      // 1. Mouse + absorbed trail repulsion (circle shrinks while shedding trail, reforms as trail is absorbed)
       if (mouseActive) {
         const dx = d.homeX - mx;
         const dy = d.homeY - my;
         const distSq = dx * dx + dy * dy;
-        const mouseRepelSq = REPEL_RADIUS * REPEL_RADIUS;
+        const mouseRepelSq = currentCursorRadius * currentCursorRadius;
 
         if (distSq < mouseRepelSq && distSq > 0) {
           const dist = Math.sqrt(distSq);
-          const force = (1 - dist / REPEL_RADIUS) * REPEL_STRENGTH;
+          const force = (1 - dist / currentCursorRadius) * (REPEL_STRENGTH * (0.5 + 0.5 * cursorCharge));
           totalPushX += (dx / dist) * force;
           totalPushY += (dy / dist) * force;
           isRepelled = true;
+          isMouseNear = true;
+        }
+      }
+
+      for (let t = 0; t < mouseTrail.length; t++) {
+        const tp = mouseTrail[t];
+        const tRadius = REPEL_RADIUS * (0.45 + 0.55 * tp.life);
+        const tdx = d.homeX - tp.x;
+        const tdy = d.homeY - tp.y;
+        const tDistSq = tdx * tdx + tdy * tdy;
+        if (tDistSq < tRadius * tRadius && tDistSq > 0) {
+          const tDist = Math.sqrt(tDistSq);
+          const tForce = (1 - tDist / tRadius) * (REPEL_STRENGTH * 0.65 * tp.life);
+          totalPushX += (tdx / tDist) * tForce;
+          totalPushY += (tdy / tDist) * tForce;
+          isRepelled = true;
+          isMouseNear = true;
         }
       }
 
@@ -220,7 +285,7 @@
 
           if (wdistSq < wRepelSq && wdistSq > 0) {
             const wdist = Math.sqrt(wdistSq);
-            const wforce = (1 - wdist / r) * wander.strength;
+            const wforce = (1 - wdist / r) * (wander.strength * 0.55);
             totalPushX += (wdx / wdist) * wforce;
             totalPushY += (wdy / wdist) * wforce;
             isRepelled = true;
@@ -237,11 +302,31 @@
         d.y += (d.homeY - d.y) * RETURN_SPEED;
       }
 
-      ctx.moveTo(d.x + DOT_RADIUS, d.y);
-      ctx.arc(d.x, d.y, DOT_RADIUS, 0, Math.PI * 2);
+      if (isMouseNear) {
+        activeDots.push(d);
+      } else {
+        ctx.moveTo(d.x + DOT_RADIUS, d.y);
+        ctx.arc(d.x, d.y, DOT_RADIUS, 0, Math.PI * 2);
+      }
     }
 
     ctx.fill();
+
+    if (activeDots.length > 0) {
+      ctx.fillStyle = ACTIVE_DOT_COLOR;
+      ctx.shadowColor = ACTIVE_DOT_COLOR;
+      ctx.shadowBlur = 2.5;
+      ctx.globalAlpha = 0.45;
+      ctx.beginPath();
+      for (let i = 0; i < activeDots.length; i++) {
+        const d = activeDots[i];
+        ctx.moveTo(d.x + ACTIVE_DOT_RADIUS, d.y);
+        ctx.arc(d.x, d.y, ACTIVE_DOT_RADIUS, 0, Math.PI * 2);
+      }
+      ctx.fill();
+    }
+
+    ctx.shadowBlur = 0;
     ctx.globalAlpha = 1;
     animId = requestAnimationFrame(animate);
   }
@@ -447,88 +532,109 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // ── Notebook Paper Cover: Interactive Drag-to-Tear Down the Middle ──
+  // ── Notebook Paper Cover: Interactive Real-Time Paper Tear ──────────────
   const profilePaperCover = document.getElementById('profile-paper-cover');
   const aboutSection = document.getElementById('about');
   const aboutContent = document.getElementById('about-profile-content');
   const leftHalf = profilePaperCover ? profilePaperCover.querySelector('.nb-paper-left') : null;
   const rightHalf = profilePaperCover ? profilePaperCover.querySelector('.nb-paper-right') : null;
   const tearSpine = document.getElementById('nb-tear-spine');
+  const tearGrip = document.getElementById('nb-tear-grip');
 
   if (profilePaperCover && aboutSection && aboutContent) {
     let hasTriggered = false;
+    let pointerStartX = 0;
+    let pointerStartY = 0;
+    let isPointerActive = false;
+    let tearProgress = 0;
+    let didDrag = false;
 
-    function playInwardTearAnimation() {
-      if (hasTriggered || aboutSection.classList.contains('open')) return;
-      hasTriggered = true;
-
-      // Automatically play the song when the paper is torn open
-      startAudioPlayback();
-
-      // Clear any manual transforms so smooth CSS 3D transitions take full control
+    function applyTearProgress(p) {
+      tearProgress = Math.max(0, Math.min(1, p));
       if (leftHalf) {
-        leftHalf.style.transform = '';
-        leftHalf.style.opacity = '';
-        leftHalf.style.transition = '';
+        leftHalf.style.transform = `translate3d(${-tearProgress * 18}%, ${tearProgress * 10}px, 0) rotate(${-tearProgress * 8}deg)`;
       }
       if (rightHalf) {
-        rightHalf.style.transform = '';
-        rightHalf.style.opacity = '';
-        rightHalf.style.transition = '';
+        rightHalf.style.transform = `translate3d(${tearProgress * 18}%, ${tearProgress * 10}px, 0) rotate(${tearProgress * 8}deg)`;
       }
-      if (tearSpine) {
-        tearSpine.style.opacity = '0';
-        tearSpine.style.transition = 'opacity 0.3s ease';
+      if (tearGrip) {
+        tearGrip.style.transform = `translateY(${tearProgress * 180}px)`;
+        tearGrip.style.opacity = String(Math.max(0, 1 - tearProgress * 1.4));
       }
+    }
 
-      // Add 'open' class to trigger the smooth, slow inward 3D tear
+    function resetTearProgress() {
+      profilePaperCover.classList.remove('is-tearing');
+      if (leftHalf) leftHalf.style.transform = '';
+      if (rightHalf) rightHalf.style.transform = '';
+      if (tearGrip) {
+        tearGrip.style.transform = '';
+        tearGrip.style.opacity = '';
+      }
+      tearProgress = 0;
+    }
+
+    function completePaperTear() {
+      if (hasTriggered || aboutSection.classList.contains('open')) return;
+      hasTriggered = true;
+      profilePaperCover.classList.remove('is-tearing');
+      startAudioPlayback();
+
+      if (leftHalf) leftHalf.style.transform = '';
+      if (rightHalf) rightHalf.style.transform = '';
+      if (tearSpine) tearSpine.style.opacity = '0';
+
       aboutSection.classList.add('open');
       profilePaperCover.setAttribute('aria-expanded', 'true');
       aboutContent.removeAttribute('aria-hidden');
       aboutContent.inert = false;
     }
 
-    // 1. Click interaction: triggers the slow inward tearing animation
-    profilePaperCover.addEventListener('click', () => {
-      playInwardTearAnimation();
-    });
-
-    // 2. Drag interaction: as soon as dragged, it plays the animation
-    let pointerStartX = 0;
-    let pointerStartY = 0;
-    let isPointerActive = false;
-
     profilePaperCover.addEventListener('pointerdown', (e) => {
       if (hasTriggered || aboutSection.classList.contains('open')) return;
       isPointerActive = true;
+      didDrag = false;
       pointerStartX = e.clientX;
       pointerStartY = e.clientY;
+      profilePaperCover.classList.add('is-tearing');
     });
 
     window.addEventListener('pointermove', (e) => {
       if (!isPointerActive || hasTriggered) return;
       const dx = e.clientX - pointerStartX;
       const dy = e.clientY - pointerStartY;
-      // When dragged horizontally across the perforation or with intentional movement, play animation
-      if (Math.abs(dx) > 10 || Math.hypot(dx, dy) > 14) {
+      if (Math.hypot(dx, dy) > 6) didDrag = true;
+
+      // Pulling down along the seam or pulling apart horizontally tears the paper progressively
+      const progress = Math.max(dy / 200, Math.abs(dx) / 180);
+      applyTearProgress(progress);
+
+      if (progress >= 0.45) {
         isPointerActive = false;
-        playInwardTearAnimation();
+        completePaperTear();
       }
     });
 
     window.addEventListener('pointerup', () => {
+      if (!isPointerActive || hasTriggered) return;
       isPointerActive = false;
+      if (!didDrag || tearProgress >= 0.35) {
+        completePaperTear();
+      } else {
+        resetTearProgress();
+      }
     });
 
     window.addEventListener('pointercancel', () => {
+      if (!isPointerActive || hasTriggered) return;
       isPointerActive = false;
+      resetTearProgress();
     });
 
-    // 3. Keyboard accessibility (Enter or Space)
     profilePaperCover.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        playInwardTearAnimation();
+        completePaperTear();
       }
     });
   }

@@ -4,11 +4,11 @@
    ========================================================================== */
 
 :root {
-  --bg-canvas: #faf9f4;
+  --bg-canvas: #f7f5f0;
   --bg-card: #ffffff;
   --bg-card-alt: #fbfbf9;
   --dot-color: #242424;
-  --text-primary: #121316;
+  --text-primary: #141413;
   --text-secondary: #52545d;
   --text-muted: #82848f;
   --border-color: #e4e3da;
@@ -54,11 +54,7 @@ html {
 body {
   font-family: var(--font-display);
   background-color: var(--bg-canvas);
-  background-image:
-    radial-gradient(ellipse 80% 50% at 20% -10%, rgba(56, 189, 248, 0.16), transparent 60%),
-    radial-gradient(ellipse 60% 45% at 85% 15%, rgba(139, 92, 246, 0.14), transparent 55%),
-    radial-gradient(ellipse 70% 50% at 50% 105%, rgba(14, 165, 233, 0.12), transparent 60%);
-  background-attachment: fixed;
+  /* Interactive dot canvas replaces static bg-dots.jpg */
   color: var(--text-primary);
   line-height: 1.6;
   min-height: 100vh;
@@ -76,6 +72,49 @@ body {
   scroll-snap-align: start;
   scroll-snap-stop: normal;
 }
+
+/* Impeccable + Anti-Slop Refinements: Tabular Metadata & Crisp Transitions */
+.cert-date-chip,
+.cert-ref-stamp,
+.stat-pill-num,
+.works-title-tag,
+.filter-btn,
+.achieve-filter-btn {
+  font-variant-numeric: tabular-nums;
+}
+
+.cert-card,
+.filter-btn,
+.achieve-filter-btn,
+.cert-action-btn {
+  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+              box-shadow 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+              background-color 180ms ease,
+              color 180ms ease;
+}
+
+/* Sticker cluster wiggle animations */
+@keyframes wiggle-right {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(6deg); }
+  75% { transform: rotate(-3deg); }
+}
+@keyframes wiggle-left {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-6deg); }
+  75% { transform: rotate(3deg); }
+}
+
+.folder-sticker,
+.floppy-sticker,
+.bear-sticker,
+.coffee-sticker {
+  transform-origin: center center;
+}
+.folder-sticker { animation: wiggle-right 4s ease-in-out infinite; }
+.floppy-sticker { animation: wiggle-left 4s ease-in-out infinite 0.4s; }
+.bear-sticker { animation: wiggle-right 4s ease-in-out infinite 0.8s; }
+.coffee-sticker { animation: wiggle-left 4s ease-in-out infinite 1.2s; }
 
 /* Tool Cursor States */
 body.tool-select { cursor: default; }
@@ -1544,27 +1583,27 @@ body.is-loading {
   top: 0;
   bottom: 0;
   width: 50.8%;
-  background-color: #fffef9;
+  background-color: #faf7f0;
   /* Authentic Lined Notebook Pattern */
   background-image: repeating-linear-gradient(
     to bottom,
     transparent 0px,
     transparent 27px,
-    #dbeafe 28px
+    rgba(59, 130, 246, 0.14) 28px
   );
-  box-shadow: inset 0 0 50px rgba(174, 143, 88, 0.08);
+  box-shadow: inset 0 0 60px rgba(139, 115, 85, 0.08);
   display: flex;
   flex-direction: column;
   justify-content: center;
   overflow: visible;
-  transition: transform 1.25s cubic-bezier(0.25, 0.46, 0.45, 0.94), opacity 0.45s ease 0.8s;
+  transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease 0.35s;
   will-change: transform, opacity;
 }
 
 /* Left Half: Outer edge with punched binder holes & red vertical margin line; jagged torn fiber right edge */
 .nb-paper-left {
   left: 0;
-  transform-origin: 0% 50%;
+  transform-origin: 0% 100%;
   clip-path: polygon(
     0% 0%, 100% 0%,
     98.6% 3%, 100% 6%, 98% 10%, 99.8% 15%, 97.6% 20%, 100% 25%,
@@ -1609,7 +1648,7 @@ body.is-loading {
 /* Right Half: Jagged torn left fiber edge; flat right edge */
 .nb-paper-right {
   right: 0;
-  transform-origin: 100% 50%;
+  transform-origin: 100% 100%;
   clip-path: polygon(
     0% 0%, 100% 0%, 100% 100%, 0% 100%,
     1.7% 96%, 0% 91%, 2.3% 85%, 0% 79%, 2% 73%, 0.3% 67%,
@@ -1652,27 +1691,22 @@ body.is-loading {
 }
 
 .nb-tear-grip {
-  position: relative;
+  position: absolute;
+  top: 28px;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  background: #ffffff;
-  color: var(--accent-blue);
-  border: 2px solid var(--border-dark);
-  border-radius: 20px;
-  padding: 10px 18px;
+  gap: 6px;
+  background: #141413;
+  color: #faf7f0;
+  border: 1px solid #141413;
+  border-radius: 999px;
+  padding: 6px 14px;
   font-family: var(--font-mono);
   font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.8px;
-  box-shadow: 3px 3px 0px #121316;
+  font-weight: 600;
+  letter-spacing: 0.1em;
   white-space: nowrap;
-  animation: tearGripFloat 2.2s ease-in-out infinite alternate;
-}
-
-@keyframes tearGripFloat {
-  0% { transform: scale(1); }
-  100% { transform: scale(1.05) translateY(-2px); box-shadow: 4px 5px 0px #121316; }
+  transition: transform 0.15s ease, opacity 0.2s ease;
 }
 
 /* Content on each paper half */
@@ -1699,45 +1733,26 @@ body.is-loading {
 
 .paper-cover-label {
   font-family: var(--font-mono);
-  font-size: 0.95rem;
-  font-weight: 800;
-  letter-spacing: 0.18em;
-  color: var(--accent-blue);
-  background: #ffffff;
-  padding: 4px 12px;
-  border: 1.5px solid var(--border-dark);
-  border-radius: 4px;
-  box-shadow: 2px 2px 0px #121316;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: #2563eb;
+  padding: 2px 0;
 }
 
 .paper-cover-prompt {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 20px;
-  border: 2px solid var(--border-dark);
-  border-radius: 6px;
-  background: #ffffff;
-  font-family: var(--font-mono);
-  font-size: clamp(1.2rem, 2.5vw, 1.6rem);
-  font-weight: 900;
-  letter-spacing: 0.06em;
-  color: var(--text-primary);
-  box-shadow: 3.5px 3.5px 0px #121316;
-}
-
-.paper-cover-prompt i {
-  color: var(--accent-blue);
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2.6vw, 1.9rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #141413;
 }
 
 .paper-cover-hint {
   font-family: var(--font-mono);
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--text-secondary);
-  background: rgba(255, 255, 255, 0.85);
-  padding: 2px 8px;
-  border-radius: 3px;
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(20, 20, 19, 0.55);
 }
 
 /* ==========================================================================
@@ -1903,26 +1918,26 @@ body.is-loading {
   }
 }
 
-/* Full Open State: Both torn halves fold and tear inward into the depth */
+/* Full Open State: Both torn halves peel outward and fall apart like real torn paper */
 .profile-academic-grid.open .profile-paper-cover {
   opacity: 0;
   pointer-events: none;
   visibility: hidden;
-  transition: opacity 0.45s ease 0.85s, visibility 0s linear 1.35s;
+  transition: opacity 0.45s ease 0.5s, visibility 0s linear 0.95s;
 }
 
 .profile-academic-grid.open .nb-tear-spine {
   opacity: 0;
-  transition: opacity 0.3s ease;
+  transition: opacity 0.2s ease;
 }
 
 .profile-academic-grid.open .nb-paper-left {
-  transform: perspective(1200px) rotateY(88deg) translate3d(-35%, 0, -140px);
+  transform: translate3d(-34%, 36px, 0) rotate(-13deg);
   opacity: 0;
 }
 
 .profile-academic-grid.open .nb-paper-right {
-  transform: perspective(1200px) rotateY(-88deg) translate3d(35%, 0, -140px);
+  transform: translate3d(34%, 36px, 0) rotate(13deg);
   opacity: 0;
 }
 
