@@ -1791,10 +1791,14 @@ document.addEventListener('DOMContentLoaded', () => {
           });
         }
         if (grid) {
+          const total = grid.querySelectorAll('.cert-card').length;
           const allCertBtn = document.querySelector('.achieve-filter-btn[data-filter="all"]');
           if (allCertBtn) {
-            const total = grid.querySelectorAll('.cert-card').length;
             allCertBtn.textContent = `All Certificates (${total})`;
+          }
+          const statNum = document.querySelector('.achievement-stats-ribbon .stat-pill-num');
+          if (statNum) {
+            statNum.textContent = String(total).padStart(2, '0');
           }
         }
       }
