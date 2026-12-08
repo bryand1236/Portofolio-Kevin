@@ -1789,6 +1789,8 @@ document.addEventListener('DOMContentLoaded', () => {
             `;
             grid.appendChild(article);
           });
+        }
+        if (grid) {
           const allCertBtn = document.querySelector('.achieve-filter-btn[data-filter="all"]');
           if (allCertBtn) {
             const total = grid.querySelectorAll('.cert-card').length;
