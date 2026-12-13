@@ -1223,11 +1223,14 @@ body.page-locked-below-about .about-sticky-frame {
   top: 0;
   height: 100vh;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
+  padding-top: 36px;
 }
 
 body.page-locked-below-about .about-sticky-frame .about-section-content {
   width: 100%;
+  max-height: calc(100vh - 36px);
+  overflow: hidden;
 }
 
 body.page-locked-below-about .profile-paper-cover {
@@ -1239,6 +1242,7 @@ body.page-locked-below-about .profile-paper-cover {
 .profile-academic-grid {
   position: relative;
   isolation: isolate;
+  z-index: 25;
   margin-bottom: 50px;
 }
 
