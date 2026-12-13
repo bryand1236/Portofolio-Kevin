@@ -1551,13 +1551,13 @@ body.page-locked-below-about .profile-academic-grid {
 .profile-academic-grid .nb-half-content {
   clip-path: inset(0 100% 0 0);
   opacity: 0;
-  transition: clip-path 1.1s cubic-bezier(0.22, 1, 0.36, 1) 0.15s,
-              opacity 0.5s ease 0.15s;
+  transition: clip-path 2.2s cubic-bezier(0.22, 1, 0.36, 1) 0.35s,
+              opacity 1.1s ease 0.35s;
 }
 
 .profile-academic-grid .nb-paper-right .nb-half-content {
-  transition: clip-path 1.1s cubic-bezier(0.22, 1, 0.36, 1) 0.55s,
-              opacity 0.5s ease 0.55s;
+  transition: clip-path 2.2s cubic-bezier(0.22, 1, 0.36, 1) 1.35s,
+              opacity 1.1s ease 1.35s;
 }
 
 .profile-academic-grid.paper-text-revealed .nb-half-content {

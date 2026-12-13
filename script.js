@@ -535,7 +535,41 @@ document.addEventListener('DOMContentLoaded', () => {
     let lastScrollY = window.scrollY;
     let hasSnappedToAbout = false;
     let isAutoSnapping = false;
-    let autoSnapTimer = null;
+    let snapAnimId = null;
+
+    function smoothSnapTo(targetY, duration = 1400) {
+      if (snapAnimId) cancelAnimationFrame(snapAnimId);
+      const startY = window.scrollY;
+      const distance = targetY - startY;
+      const startTime = performance.now();
+
+      function easeInOutCubic(t) {
+        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      }
+
+      function step(now) {
+        if (!isAutoSnapping) {
+          snapAnimId = null;
+          return;
+        }
+        const elapsed = now - startTime;
+        const t = Math.min(1, elapsed / duration);
+        window.scrollTo({
+          top: startY + distance * easeInOutCubic(t),
+          behavior: 'instant'
+        });
+        lastScrollY = window.scrollY;
+
+        if (t < 1) {
+          snapAnimId = requestAnimationFrame(step);
+        } else {
+          snapAnimId = null;
+          isAutoSnapping = false;
+        }
+      }
+
+      snapAnimId = requestAnimationFrame(step);
+    }
 
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       aboutSection.classList.add('paper-text-revealed');
@@ -623,26 +657,14 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       if (isAutoSnapping) {
-        if (Math.abs(rect.top) <= 6) {
-          isAutoSnapping = false;
-          if (autoSnapTimer) clearTimeout(autoSnapTimer);
-        } else {
-          return;
-        }
+        return;
       }
 
       if (!isPointerActive && !hasSnappedToAbout && scrollingDown && rect.top < window.innerHeight * 0.7 && rect.top > 12) {
         hasSnappedToAbout = true;
         isAutoSnapping = true;
         aboutSection.classList.add('paper-text-revealed');
-        window.scrollTo({
-          top: currentScrollY + rect.top,
-          behavior: 'smooth'
-        });
-        if (autoSnapTimer) clearTimeout(autoSnapTimer);
-        autoSnapTimer = setTimeout(() => {
-          isAutoSnapping = false;
-        }, 650);
+        smoothSnapTo(currentScrollY + rect.top, 1400);
         return;
       }
 
