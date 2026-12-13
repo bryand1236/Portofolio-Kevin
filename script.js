@@ -1284,7 +1284,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function switchCategory(targetCategory) {
     if (targetCategory === currentCategory && activeCardsData && activeCardsData.length > 0) return;
 
-    filterBtns.forEach((b) => {
+    document.querySelectorAll('.filter-btn').forEach((b) => {
       if (b.dataset.filter === targetCategory) {
         b.classList.add('active');
       } else {
@@ -1708,9 +1708,7 @@ document.addEventListener('DOMContentLoaded', () => {
               btn.dataset.filter = p.cat;
               btn.textContent = p.cat_label || p.cat;
               btn.addEventListener('click', () => {
-                filterTabs.querySelectorAll('.filter-btn').forEach((b) => b.classList.remove('active'));
-                btn.classList.add('active');
-                renderCarousel(p.cat, 0, true);
+                switchCategory(p.cat);
               });
               filterTabs.appendChild(btn);
             }
