@@ -532,6 +532,26 @@ document.addEventListener('DOMContentLoaded', () => {
     let isPointerActive = false;
     let tearProgress = 0;
     let didDrag = false;
+    let lastScrollY = window.scrollY;
+    let hasSnappedToAbout = false;
+    let isAutoSnapping = false;
+    let autoSnapTimer = null;
+
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      aboutSection.classList.add('paper-text-revealed');
+    } else if ('IntersectionObserver' in window) {
+      const paperTextObserver = new IntersectionObserver((entries, obs) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            aboutSection.classList.add('paper-text-revealed');
+            obs.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.15 });
+      paperTextObserver.observe(aboutSection);
+    } else {
+      aboutSection.classList.add('paper-text-revealed');
+    }
 
     function applyTearProgress(p) {
       tearProgress = Math.max(0, Math.min(1, p));
@@ -590,7 +610,44 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function handleScrollTear() {
-      if (hasTriggered || isPointerActive || aboutSection.classList.contains('open')) return;
+      if (hasTriggered || aboutSection.classList.contains('open')) return;
+
+      const currentScrollY = window.scrollY;
+      const scrollingDown = currentScrollY > lastScrollY;
+      lastScrollY = currentScrollY;
+
+      const rect = aboutSection.getBoundingClientRect();
+
+      if (rect.top > window.innerHeight * 0.72) {
+        hasSnappedToAbout = false;
+      }
+
+      if (isAutoSnapping) {
+        if (Math.abs(rect.top) <= 6) {
+          isAutoSnapping = false;
+          if (autoSnapTimer) clearTimeout(autoSnapTimer);
+        } else {
+          return;
+        }
+      }
+
+      if (!isPointerActive && !hasSnappedToAbout && scrollingDown && rect.top < window.innerHeight * 0.7 && rect.top > 12) {
+        hasSnappedToAbout = true;
+        isAutoSnapping = true;
+        aboutSection.classList.add('paper-text-revealed');
+        window.scrollTo({
+          top: currentScrollY + rect.top,
+          behavior: 'smooth'
+        });
+        if (autoSnapTimer) clearTimeout(autoSnapTimer);
+        autoSnapTimer = setTimeout(() => {
+          isAutoSnapping = false;
+        }, 650);
+        return;
+      }
+
+      if (isPointerActive) return;
+
       const progress = getScrollTearProgress();
       if (progress > 0) {
         profilePaperCover.classList.add('is-tearing');
