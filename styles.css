@@ -1209,7 +1209,8 @@ body.page-locked-below-about #contact {
 }
 
 body.page-locked-below-about .profile-academic-grid {
-  margin-bottom: 75vh;
+  min-height: 100vh;
+  margin-bottom: 85vh;
 }
 
 .profile-academic-grid {

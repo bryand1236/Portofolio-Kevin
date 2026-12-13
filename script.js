@@ -583,8 +583,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function getScrollTearProgress() {
       const rect = aboutSection.getBoundingClientRect();
-      const startY = window.innerHeight * 0.35;
-      const tearDistance = Math.min(360, Math.max(180, window.innerHeight * 0.42));
+      const startY = -20;
+      const tearDistance = Math.min(340, Math.max(200, window.innerHeight * 0.38));
       if (rect.top >= startY) return 0;
       return Math.max(0, Math.min(1, (startY - rect.top) / tearDistance));
     }
