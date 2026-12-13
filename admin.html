@@ -205,12 +205,12 @@
       container.innerHTML = items.map(item => `
         <div class="item">
           <div>
-            <strong>${item.title}</strong>
-            <small>${renderSubtitle(item)}</small>
+            <strong>${escapeHtml(item.title)}</strong>
+            <small>${escapeHtml(renderSubtitle(item))}</small>
           </div>
           <div style="display:flex;gap:0.5rem;">
-            <button type="button" style="padding:0.35rem 0.75rem;font-size:0.85rem;" onclick="startEdit('${type}', ${item.id})">Edit</button>
-            <button class="danger" onclick="deleteItem('${endpoint}', ${item.id})">Delete</button>
+            <button type="button" style="padding:0.35rem 0.75rem;font-size:0.85rem;" onclick="startEdit('${type}', ${Number(item.id)})">Edit</button>
+            <button class="danger" onclick="deleteItem('${endpoint}', ${Number(item.id)})">Delete</button>
           </div>
         </div>
       `).join('');

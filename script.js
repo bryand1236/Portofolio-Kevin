@@ -216,8 +216,6 @@
     const activeDots = [];
     ctx.fillStyle = DOT_COLOR;
     ctx.globalAlpha = DOT_ALPHA;
-    ctx.shadowColor = DOT_COLOR;
-    ctx.shadowBlur = 2.5;
     ctx.beginPath();
 
     for (let i = 0, len = dots.length; i < len; i++) {
@@ -314,8 +312,6 @@
 
     if (activeDots.length > 0) {
       ctx.fillStyle = ACTIVE_DOT_COLOR;
-      ctx.shadowColor = ACTIVE_DOT_COLOR;
-      ctx.shadowBlur = 2.5;
       ctx.globalAlpha = 0.45;
       ctx.beginPath();
       for (let i = 0; i < activeDots.length; i++) {
@@ -326,7 +322,6 @@
       ctx.fill();
     }
 
-    ctx.shadowBlur = 0;
     ctx.globalAlpha = 1;
     animId = requestAnimationFrame(animate);
   }
@@ -476,11 +471,7 @@ document.addEventListener('DOMContentLoaded', () => {
     link.addEventListener('click', (e) => {
       const targetId = link.getAttribute('href');
       if (targetId && targetId.startsWith('#')) {
-        const isLockedSection = document.body.classList.contains('page-locked-below-about') &&
-          (targetId === '#works' || targetId === '#achievement' || targetId === '#contact');
-        const targetEl = isLockedSection
-          ? document.getElementById('about')
-          : document.querySelector(targetId);
+        const targetEl = document.querySelector(targetId);
         if (targetEl) {
           e.preventDefault();
           e.stopPropagation();
@@ -532,18 +523,6 @@ document.addEventListener('DOMContentLoaded', () => {
     let isPointerActive = false;
     let tearProgress = 0;
     let didDrag = false;
-    let lastScrollY = window.scrollY;
-    let hasSnappedToAbout = false;
-    let isAutoSnapping = false;
-    let snapAnimId = null;
-    let snapSettleTimer = null;
-    let isGateLocked = false;
-    let lockedScrollY = 0;
-    let targetGateTearProgress = 0;
-    let tearAnimId = null;
-    let gateTouchStartY = null;
-    let isHandwritingBusy = false;
-    let handwritingLockTimer = null;
     const handwritingAudio = document.getElementById('handwriting-audio');
     if (handwritingAudio) handwritingAudio.volume = 0.78;
 
@@ -601,23 +580,33 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }
 
+    const unlockEvents = ['pointerdown', 'click', 'keydown', 'touchstart'];
+    function removeUnlockListeners() {
+      unlockEvents.forEach((evt) => window.removeEventListener(evt, unlockPaperAudio));
+    }
+
     function unlockPaperAudio() {
       const ctx = getTearAudioContext();
       if (ctx && ctx.state === 'suspended') {
         ctx.resume().catch(() => {});
       }
       primeMediaElement(handwritingAudio).then((hwOk) => {
-        if (hwOk && pendingHandwritingReplay && !hasPlayedHandwritingAudio && !hasTriggered && !aboutSection.classList.contains('open')) {
-          pendingHandwritingReplay = false;
-          aboutSection.classList.remove('paper-text-revealed');
-          void aboutSection.offsetWidth;
-          aboutSection.classList.add('paper-text-revealed');
-          playHandwritingSound();
+        if (hwOk) {
+          if (!ctx || ctx.state === 'running') {
+            removeUnlockListeners();
+          }
+          if (pendingHandwritingReplay && !hasPlayedHandwritingAudio && !hasTriggered && !aboutSection.classList.contains('open')) {
+            pendingHandwritingReplay = false;
+            aboutSection.classList.remove('paper-text-revealed');
+            void aboutSection.offsetWidth;
+            aboutSection.classList.add('paper-text-revealed');
+            playHandwritingSound();
+          }
         }
       });
     }
 
-    ['pointerdown', 'click', 'keydown', 'touchstart'].forEach((evt) => {
+    unlockEvents.forEach((evt) => {
       window.addEventListener(evt, unlockPaperAudio, { passive: true });
     });
 
@@ -698,52 +687,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!aboutSection.classList.contains('paper-text-revealed')) {
         aboutSection.classList.add('paper-text-revealed');
         playHandwritingSound();
-
-        const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        if (!prefersReduced) {
-          isHandwritingBusy = true;
-          if (handwritingLockTimer) clearTimeout(handwritingLockTimer);
-          handwritingLockTimer = setTimeout(() => {
-            isHandwritingBusy = false;
-            handwritingLockTimer = null;
-          }, 5450);
-        }
       }
-    }
-
-    function smoothSnapTo(targetY, duration = 1400, onComplete) {
-      if (snapAnimId) cancelAnimationFrame(snapAnimId);
-      const startY = window.scrollY;
-      const distance = targetY - startY;
-      const startTime = performance.now();
-
-      function easeInOutCubic(t) {
-        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-      }
-
-      function step(now) {
-        if (!isAutoSnapping) {
-          snapAnimId = null;
-          return;
-        }
-        const elapsed = now - startTime;
-        const t = Math.min(1, elapsed / duration);
-        window.scrollTo({
-          top: startY + distance * easeInOutCubic(t),
-          behavior: 'instant'
-        });
-        lastScrollY = window.scrollY;
-
-        if (t < 1) {
-          snapAnimId = requestAnimationFrame(step);
-        } else {
-          snapAnimId = null;
-          isAutoSnapping = false;
-          if (typeof onComplete === 'function') onComplete();
-        }
-      }
-
-      snapAnimId = requestAnimationFrame(step);
     }
 
     function applyTearProgress(p) {
@@ -769,7 +713,6 @@ document.addEventListener('DOMContentLoaded', () => {
         tearGrip.style.opacity = '';
       }
       tearProgress = 0;
-      targetGateTearProgress = 0;
       hasPlayedTearAudio = false;
     }
 
@@ -777,26 +720,9 @@ document.addEventListener('DOMContentLoaded', () => {
       if (hasTriggered || aboutSection.classList.contains('open')) return;
       hasTriggered = true;
       isPointerActive = false;
-      isAutoSnapping = false;
-      isGateLocked = false;
-      isHandwritingBusy = false;
-      if (handwritingLockTimer) {
-        clearTimeout(handwritingLockTimer);
-        handwritingLockTimer = null;
-      }
-      if (tearAnimId) {
-        cancelAnimationFrame(tearAnimId);
-        tearAnimId = null;
-      }
       stopHandwritingSound();
       playPaperTearSound();
-      if (snapAnimId) {
-        cancelAnimationFrame(snapAnimId);
-        snapAnimId = null;
-      }
       profilePaperCover.classList.remove('is-tearing');
-
-      const lockedTop = window.scrollY + aboutSection.getBoundingClientRect().top;
 
       if (leftHalf) leftHalf.style.transform = '';
       if (rightHalf) rightHalf.style.transform = '';
@@ -811,210 +737,35 @@ document.addEventListener('DOMContentLoaded', () => {
       aboutContent.removeAttribute('aria-hidden');
       aboutContent.inert = false;
 
-      document.body.classList.remove('page-locked-below-about');
-      if (window.scrollY > lockedTop) {
-        window.scrollTo({ top: lockedTop, behavior: 'instant' });
-      }
+      window.dispatchEvent(new Event('resize'));
       updateActiveNav();
     }
 
-    function lockScrollGate() {
-      if (hasTriggered || aboutSection.classList.contains('open')) return;
-      lockedScrollY = Math.max(0, Math.round(window.scrollY + aboutSection.getBoundingClientRect().top));
-      isGateLocked = true;
-      window.scrollTo({ top: lockedScrollY, behavior: 'instant' });
-      lastScrollY = lockedScrollY;
-      revealPaperText();
-    }
-
-    function stepGateTear() {
-      if (hasTriggered || !isGateLocked || isPointerActive) {
-        tearAnimId = null;
-        return;
-      }
-
-      const diff = targetGateTearProgress - tearProgress;
-      const nextProgress = Math.abs(diff) < 0.002
-        ? targetGateTearProgress
-        : tearProgress + diff * 0.14;
-
-      if (nextProgress > 0.001) {
-        profilePaperCover.classList.add('is-tearing');
-        applyTearProgress(nextProgress);
-        if (nextProgress >= 0.12) {
-          playPaperTearSound();
-        }
-        if (nextProgress >= 0.8) {
-          tearAnimId = null;
-          completePaperTear();
-          return;
-        }
-      } else {
-        resetTearProgress();
-      }
-
-      if (Math.abs(targetGateTearProgress - tearProgress) >= 0.002) {
-        tearAnimId = requestAnimationFrame(stepGateTear);
-      } else {
-        tearAnimId = null;
-      }
-    }
-
-    function applyGateDelta(deltaY) {
-      if (!isGateLocked || hasTriggered) return false;
-      if (deltaY < 0 && targetGateTearProgress <= 0 && tearProgress <= 0.005) {
-        // Always allow scrolling back up to hero when tear hasn't started
-        isGateLocked = false;
-        isHandwritingBusy = false;
-        hasSnappedToAbout = false;
-        if (handwritingLockTimer) {
-          clearTimeout(handwritingLockTimer);
-          handwritingLockTimer = null;
-        }
-        return false;
-      }
-      if (isHandwritingBusy) {
-        return true;
-      }
-
-      targetGateTearProgress = Math.max(0, Math.min(1, targetGateTearProgress + deltaY / 520));
-      if (!tearAnimId) {
-        tearAnimId = requestAnimationFrame(stepGateTear);
-      }
-      return true;
-    }
-
     function handleScrollTear() {
-      if (hasTriggered || aboutSection.classList.contains('open')) return;
-
-      if (isGateLocked) {
-        const diff = window.scrollY - lockedScrollY;
-        if (diff !== 0) {
-          window.scrollTo({ top: lockedScrollY, behavior: 'instant' });
-          lastScrollY = lockedScrollY;
-          if (diff > 0) applyGateDelta(diff);
-        }
-        return;
-      }
-
-      const currentScrollY = window.scrollY;
-      const scrollingDown = currentScrollY > lastScrollY;
-      lastScrollY = currentScrollY;
-
+      if (hasTriggered || isPointerActive || aboutSection.classList.contains('open')) return;
       const rect = aboutSection.getBoundingClientRect();
 
-      if (rect.top > window.innerHeight * 0.55) {
-        hasSnappedToAbout = false;
-        if (snapSettleTimer) {
-          clearTimeout(snapSettleTimer);
-          snapSettleTimer = null;
-        }
+      if (rect.top <= window.innerHeight * 0.65 && rect.bottom >= 0) {
+        revealPaperText();
       }
 
-      if (isAutoSnapping) {
+      const startY = 40;
+      const tearDistance = 240;
+      if (rect.top >= startY) {
+        if (tearProgress > 0) resetTearProgress();
         return;
       }
 
-      if (snapSettleTimer) {
-        clearTimeout(snapSettleTimer);
-        snapSettleTimer = null;
+      const progress = Math.max(0, Math.min(1, (startY - rect.top) / tearDistance));
+      profilePaperCover.classList.add('is-tearing');
+      applyTearProgress(progress);
+      if (progress >= 0.12) {
+        playPaperTearSound();
       }
-
-      if (!isPointerActive && !hasSnappedToAbout && scrollingDown && rect.top < window.innerHeight * 0.45 && rect.top > 12) {
-        snapSettleTimer = setTimeout(() => {
-          snapSettleTimer = null;
-          if (hasTriggered || isPointerActive || isGateLocked || aboutSection.classList.contains('open')) return;
-          const curRect = aboutSection.getBoundingClientRect();
-          if (curRect.top < window.innerHeight * 0.48 && curRect.top > 12) {
-            hasSnappedToAbout = true;
-            isAutoSnapping = true;
-            smoothSnapTo(window.scrollY + curRect.top, 750, lockScrollGate);
-          }
-        }, 140);
-        return;
-      }
-
-      if (scrollingDown && rect.top <= 12) {
-        hasSnappedToAbout = true;
-        lockScrollGate();
+      if (progress >= 0.85) {
+        completePaperTear();
       }
     }
-
-    function cancelAutoSnap() {
-      if (snapSettleTimer) {
-        clearTimeout(snapSettleTimer);
-        snapSettleTimer = null;
-      }
-      if (isAutoSnapping) {
-        isAutoSnapping = false;
-        if (snapAnimId) {
-          cancelAnimationFrame(snapAnimId);
-          snapAnimId = null;
-        }
-      }
-    }
-
-    window.addEventListener('wheel', (e) => {
-      if (hasTriggered || aboutSection.classList.contains('open')) return;
-      if (isAutoSnapping) {
-        if (e.deltaY < 0) {
-          cancelAutoSnap();
-          hasSnappedToAbout = false;
-          return;
-        }
-        e.preventDefault();
-        return;
-      }
-      if (isGateLocked) {
-        const consumed = applyGateDelta(e.deltaY);
-        if (consumed) {
-          e.preventDefault();
-        }
-      }
-    }, { passive: false });
-
-    window.addEventListener('touchstart', (e) => {
-      if (e.touches && e.touches.length > 0) {
-        gateTouchStartY = e.touches[0].clientY;
-      }
-    }, { passive: true });
-
-    window.addEventListener('touchmove', (e) => {
-      if (hasTriggered || aboutSection.classList.contains('open')) return;
-      if (e.touches && e.touches.length > 0) {
-        const currentY = e.touches[0].clientY;
-        const deltaY = gateTouchStartY !== null ? (gateTouchStartY - currentY) : 0;
-        gateTouchStartY = currentY;
-        if (isAutoSnapping) {
-          if (deltaY < -4) {
-            cancelAutoSnap();
-            hasSnappedToAbout = false;
-            return;
-          }
-          e.preventDefault();
-          return;
-        }
-        if (isGateLocked) {
-          const consumed = applyGateDelta(deltaY);
-          if (consumed) {
-            e.preventDefault();
-          }
-        }
-      }
-    }, { passive: false });
-
-    window.addEventListener('keydown', (e) => {
-      if (hasTriggered || aboutSection.classList.contains('open') || !isGateLocked) return;
-      const downKeys = ['ArrowDown', 'PageDown', ' ', 'End'];
-      const upKeys = ['ArrowUp', 'PageUp', 'Home'];
-      if (downKeys.includes(e.key)) {
-        e.preventDefault();
-        applyGateDelta(90);
-      } else if (upKeys.includes(e.key)) {
-        const consumed = applyGateDelta(-90);
-        if (consumed) e.preventDefault();
-      }
-    });
 
     window.addEventListener('scroll', handleScrollTear, { passive: true });
     handleScrollTear();
@@ -1143,8 +894,11 @@ document.addEventListener('DOMContentLoaded', () => {
       btn.classList.add('active');
       const tool = btn.dataset.tool;
 
-      // Update cursor
-      document.body.className = `tool-${tool}`;
+      // Update cursor without clobbering existing body classes
+      Array.from(document.body.classList)
+        .filter((cls) => cls.startsWith('tool-'))
+        .forEach((cls) => document.body.classList.remove(cls));
+      document.body.classList.add(`tool-${tool}`);
       if (tool === 'grid') {
         document.body.classList.toggle('dense-grid');
       } else if (tool === 'spin') {
@@ -1370,7 +1124,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const detailsCatTag = document.getElementById('details-cat-tag');
   const detailsWorkTitle = document.getElementById('details-work-title');
   const detailsWorkDesc = document.getElementById('details-work-desc');
-  const detailsToolsList = document.getElementById('details-tools-list');
   const detailsZoomBtn = document.getElementById('details-zoom-btn');
 
   // Lightbox / Spotlight View elements
@@ -1655,30 +1408,62 @@ document.addEventListener('DOMContentLoaded', () => {
       cardEl.style.transform = `rotateY(${cardAngle}deg) translateZ(${currentRadius}px)`;
 
       const delaySec = isCategorySwitch ? (Math.min(i, 8) * 0.042).toFixed(3) : 0;
-      const innerDelayStyle = isCategorySwitch ? `style="animation-delay: ${delaySec}s;"` : '';
 
-      cardEl.innerHTML = `
-        <div class="carousel-card-inner" ${innerDelayStyle}>
-          <div class="carousel-card-front">
-            <div class="carousel-media-wrap">
-              <span class="carousel-card-badge">${item.catLabel}</span>
-              <div class="carousel-zoom-hint" title="Zoom In"><i class="bi bi-zoom-in"></i></div>
-              <img src="${item.img}" alt="${item.title}" class="${item.isContain ? 'contain' : ''}" loading="lazy">
-            </div>
-            <div class="carousel-card-meta">
-              <h4 class="carousel-card-title">${item.title}</h4>
-              <span class="carousel-card-desc">${item.subtitle || item.catLabel}</span>
-            </div>
-          </div>
-          <div class="carousel-card-back">
-            <div class="back-stamp">
-              <span class="back-logo">KEVIN. H</span>
-              <span class="back-tag">STUDIO ARCHIVE • 2026</span>
-              <i class="bi bi-grid-3x3 back-grid-icon"></i>
-            </div>
-          </div>
+      const cardInner = document.createElement('div');
+      cardInner.className = 'carousel-card-inner';
+      if (isCategorySwitch) {
+        cardInner.style.animationDelay = `${delaySec}s`;
+      }
+
+      const cardFront = document.createElement('div');
+      cardFront.className = 'carousel-card-front';
+
+      const mediaWrap = document.createElement('div');
+      mediaWrap.className = 'carousel-media-wrap';
+
+      const badge = document.createElement('span');
+      badge.className = 'carousel-card-badge';
+      badge.textContent = item.catLabel || '';
+
+      const zoomHint = document.createElement('div');
+      zoomHint.className = 'carousel-zoom-hint';
+      zoomHint.title = 'Zoom In';
+      const zoomIcon = document.createElement('i');
+      zoomIcon.className = 'bi bi-zoom-in';
+      zoomHint.appendChild(zoomIcon);
+
+      const imgEl = document.createElement('img');
+      imgEl.src = item.img || '';
+      imgEl.alt = item.title || '';
+      if (item.isContain) imgEl.className = 'contain';
+      imgEl.loading = 'lazy';
+
+      mediaWrap.append(badge, zoomHint, imgEl);
+
+      const cardMeta = document.createElement('div');
+      cardMeta.className = 'carousel-card-meta';
+      const cardTitle = document.createElement('h4');
+      cardTitle.className = 'carousel-card-title';
+      cardTitle.textContent = item.title || '';
+      const cardDesc = document.createElement('span');
+      cardDesc.className = 'carousel-card-desc';
+      cardDesc.textContent = item.subtitle || item.catLabel || '';
+      cardMeta.append(cardTitle, cardDesc);
+
+      cardFront.append(mediaWrap, cardMeta);
+
+      const cardBack = document.createElement('div');
+      cardBack.className = 'carousel-card-back';
+      cardBack.innerHTML = `
+        <div class="back-stamp">
+          <span class="back-logo">KEVIN. H</span>
+          <span class="back-tag">STUDIO ARCHIVE • 2026</span>
+          <i class="bi bi-grid-3x3 back-grid-icon"></i>
         </div>
       `;
+
+      cardInner.append(cardFront, cardBack);
+      cardEl.appendChild(cardInner);
 
       cardEl.addEventListener('click', (e) => {
         if (i === currentIndex) {
@@ -2304,7 +2089,7 @@ document.addEventListener('DOMContentLoaded', () => {
               desc: p.desc,
               img: p.img || ''
             });
-            if (filterTabs && !filterTabs.querySelector(`[data-filter="${p.cat}"]`)) {
+            if (filterTabs && !filterTabs.querySelector(`[data-filter="${CSS.escape(p.cat)}"]`)) {
               const btn = document.createElement('button');
               btn.className = 'filter-btn';
               btn.dataset.filter = p.cat;
@@ -2328,6 +2113,7 @@ document.addEventListener('DOMContentLoaded', () => {
             });
           }
           renderCarousel('all', 0, false);
+          window.dispatchEvent(new Event('resize'));
         }
       }
     } catch (e) {
@@ -2347,46 +2133,80 @@ document.addEventListener('DOMContentLoaded', () => {
             article.dataset.title = c.title || '';
             article.dataset.ref = c.ref || '';
             article.dataset.date = c.date || '';
-            article.innerHTML = `
-              <div class="cert-hanger-clip" aria-hidden="true">
-                <span class="clip-ring"></span>
-                <span class="clip-body"></span>
-              </div>
-              <div class="cert-inner-frame">
-                <div class="cert-image-wrap">
-                  <img src="${c.img || ''}" alt="${c.title || ''}" class="cert-img" loading="lazy" decoding="async" />
-                  <div class="cert-badge-floating gold">
-                    <i class="bi bi-patch-check-fill"></i>
-                    <span>${c.issuer || 'VERIFIED'}</span>
-                  </div>
-                  <div class="cert-hover-overlay">
-                    <span class="cert-view-pill">
-                      <i class="bi bi-arrows-fullscreen"></i>
-                      <span>INSPECT FULL-RES</span>
-                    </span>
-                  </div>
-                </div>
-                <div class="cert-dossier">
-                  <div class="cert-dossier-top">
-                    <span class="cert-date-chip"><i class="bi bi-calendar3"></i> ${c.date || ''}</span>
-                    <span class="cert-ref-stamp">${c.ref ? 'REF: #' + c.ref : ''}</span>
-                  </div>
-                  <h3 class="cert-title">${c.title || ''}</h3>
-                  <div class="cert-footer-meta">
-                    <div class="cert-issuer-info">
-                      <i class="bi bi-award-fill"></i>
-                      <span>${c.issuer || 'Penghargaan'}</span>
-                    </div>
-                    <button class="cert-action-btn" type="button" title="Inspect Certificate Details">
-                      <span>Inspect</span>
-                      <i class="bi bi-arrow-up-right-circle"></i>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            `;
+
+            const clip = document.createElement('div');
+            clip.className = 'cert-hanger-clip';
+            clip.setAttribute('aria-hidden', 'true');
+            clip.innerHTML = '<span class="clip-ring"></span><span class="clip-body"></span>';
+
+            const innerFrame = document.createElement('div');
+            innerFrame.className = 'cert-inner-frame';
+
+            const imageWrap = document.createElement('div');
+            imageWrap.className = 'cert-image-wrap';
+            const certImg = document.createElement('img');
+            certImg.src = c.img || '';
+            certImg.alt = c.title || '';
+            certImg.className = 'cert-img';
+            certImg.loading = 'lazy';
+            certImg.decoding = 'async';
+
+            const badge = document.createElement('div');
+            badge.className = 'cert-badge-floating gold';
+            const badgeIcon = document.createElement('i');
+            badgeIcon.className = 'bi bi-patch-check-fill';
+            const badgeText = document.createElement('span');
+            badgeText.textContent = c.issuer || 'VERIFIED';
+            badge.append(badgeIcon, badgeText);
+
+            const overlay = document.createElement('div');
+            overlay.className = 'cert-hover-overlay';
+            overlay.innerHTML = '<span class="cert-view-pill"><i class="bi bi-arrows-fullscreen"></i><span>INSPECT FULL-RES</span></span>';
+
+            imageWrap.append(certImg, badge, overlay);
+
+            const dossier = document.createElement('div');
+            dossier.className = 'cert-dossier';
+
+            const dossierTop = document.createElement('div');
+            dossierTop.className = 'cert-dossier-top';
+            const dateChip = document.createElement('span');
+            dateChip.className = 'cert-date-chip';
+            const calIcon = document.createElement('i');
+            calIcon.className = 'bi bi-calendar3';
+            dateChip.append(calIcon, document.createTextNode(` ${c.date || ''}`));
+            const refStamp = document.createElement('span');
+            refStamp.className = 'cert-ref-stamp';
+            refStamp.textContent = c.ref ? `REF: #${c.ref}` : '';
+            dossierTop.append(dateChip, refStamp);
+
+            const certTitle = document.createElement('h3');
+            certTitle.className = 'cert-title';
+            certTitle.textContent = c.title || '';
+
+            const footerMeta = document.createElement('div');
+            footerMeta.className = 'cert-footer-meta';
+            const issuerInfo = document.createElement('div');
+            issuerInfo.className = 'cert-issuer-info';
+            const awardIcon = document.createElement('i');
+            awardIcon.className = 'bi bi-award-fill';
+            const issuerSpan = document.createElement('span');
+            issuerSpan.textContent = c.issuer || 'Penghargaan';
+            issuerInfo.append(awardIcon, issuerSpan);
+
+            const inspectBtn = document.createElement('button');
+            inspectBtn.className = 'cert-action-btn';
+            inspectBtn.type = 'button';
+            inspectBtn.title = 'Inspect Certificate Details';
+            inspectBtn.innerHTML = '<span>Inspect</span><i class="bi bi-arrow-up-right-circle"></i>';
+
+            footerMeta.append(issuerInfo, inspectBtn);
+            dossier.append(dossierTop, certTitle, footerMeta);
+            innerFrame.append(imageWrap, dossier);
+            article.append(clip, innerFrame);
             grid.appendChild(article);
           });
+          window.dispatchEvent(new Event('resize'));
         }
         if (grid) {
           const total = grid.querySelectorAll('.cert-card').length;
@@ -2439,14 +2259,35 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     if (form) {
-      form.addEventListener('submit', (e) => {
+      const loginErr = document.getElementById('admin-login-error');
+      form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const val = secretInput.value.trim();
         if (!val) return;
-        sessionStorage.setItem('admin_secret', val);
-        secretInput.value = '';
-        syncAdminUI();
-        modal.style.display = 'none';
+        if (loginErr) loginErr.style.display = 'none';
+        try {
+          const res = await fetch('/api/auth', {
+            method: 'POST',
+            headers: { 'x-admin-secret': val }
+          });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            if (loginErr) {
+              loginErr.textContent = err.error || 'Invalid admin secret';
+              loginErr.style.display = 'block';
+            }
+            return;
+          }
+          sessionStorage.setItem('admin_secret', val);
+          secretInput.value = '';
+          syncAdminUI();
+          modal.style.display = 'none';
+        } catch (err) {
+          if (loginErr) {
+            loginErr.textContent = 'Could not verify secret';
+            loginErr.style.display = 'block';
+          }
+        }
       });
     }
 
@@ -2515,7 +2356,10 @@ document.addEventListener('DOMContentLoaded', () => {
       const renderRow = (item, type, endpoint) => {
         const row = document.createElement('div');
         row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:0.5rem;padding:0.5rem;border:1px solid #334155;border-radius:6px;background:#0f172a;';
-        row.innerHTML = `<span style="font-size:0.85rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${item.title}</span>`;
+        const titleSpan = document.createElement('span');
+        titleSpan.style.cssText = 'font-size:0.85rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+        titleSpan.textContent = item.title || '';
+        row.appendChild(titleSpan);
         const btns = document.createElement('div');
         btns.style.cssText = 'display:flex;gap:0.35rem;flex-shrink:0;';
 

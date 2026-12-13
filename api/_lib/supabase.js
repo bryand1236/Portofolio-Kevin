@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const { createClient } = require('@supabase/supabase-js');
 
 /**
@@ -15,19 +16,37 @@ function getSupabaseClient() {
 }
 
 /**
- * Verifies the x-admin-secret header for write operations (POST, DELETE).
+ * Constant-time verification of the x-admin-secret header for write operations.
  */
 function isAuthorized(req) {
   const adminSecret = process.env.ADMIN_SECRET;
-  if (!adminSecret) return false;
-  return req.headers['x-admin-secret'] === adminSecret;
+  const provided = req.headers['x-admin-secret'];
+  if (!adminSecret || typeof provided !== 'string' || !provided) return false;
+
+  const expectedHash = crypto.createHash('sha256').update(adminSecret).digest();
+  const providedHash = crypto.createHash('sha256').update(provided).digest();
+  return crypto.timingSafeEqual(expectedHash, providedHash);
+}
+
+/**
+ * Picks only allowlisted keys present in an object.
+ */
+function pickAllowed(body, allowedFields) {
+  if (!allowedFields || allowedFields.length === 0) return { ...(body || {}) };
+  const picked = {};
+  for (const field of allowedFields) {
+    if (Object.prototype.hasOwnProperty.call(body, field)) {
+      picked[field] = body[field];
+    }
+  }
+  return picked;
 }
 
 /**
  * Shared Vercel serverless handler for CRUD on a Supabase table.
- * Supports GET (public), POST (admin), and DELETE (admin, via ?id=).
+ * Supports GET (public), POST (admin), PATCH (admin), and DELETE (admin, via ?id=).
  */
-async function handleResource(req, res, table, requiredFields) {
+async function handleResource(req, res, table, requiredFields, allowedFields = []) {
   let supabase;
   try {
     supabase = getSupabaseClient();
@@ -50,7 +69,7 @@ async function handleResource(req, res, table, requiredFields) {
       return res.status(401).json({ error: 'Unauthorized' });
     }
 
-    const body = req.body || {};
+    const body = pickAllowed(req.body || {}, allowedFields);
     const missing = requiredFields.filter((field) => !body[field]);
     if (missing.length > 0) {
       return res.status(400).json({ error: `Missing required fields: ${missing.join(', ')}` });
@@ -71,8 +90,10 @@ async function handleResource(req, res, table, requiredFields) {
       return res.status(400).json({ error: 'Missing id parameter' });
     }
 
-    const updates = { ...(req.body || {}) };
-    delete updates.id;
+    const updates = pickAllowed(req.body || {}, allowedFields);
+    if (Object.keys(updates).length === 0) {
+      return res.status(400).json({ error: 'No valid update fields provided' });
+    }
 
     const { data, error } = await supabase
       .from(table)

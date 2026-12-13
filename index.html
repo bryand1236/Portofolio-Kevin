@@ -12,9 +12,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=JetBrains+Mono:wght@400;600;700&family=Playfair+Display:ital,wght@1,800;1,900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.4.1/dist/css/bootstrap.min.css"
-    integrity="sha384-Vkoo8x4CGsO3+Hhxv8T/Q5PaXtkKtu6ug5TOeNV6gBiFeWPGFN9MuhOf23Q9Ifjh" crossorigin="anonymous">
-  <!-- Bootstrap -->
+  <!-- Bootstrap Icons -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
   <!-- CSS Stylesheet -->
   <link rel="stylesheet" href="styles.css">
@@ -26,7 +24,7 @@
   <script defer src="/_vercel/insights/script.js"></script>
 </head>
 
-<body class="tool-select is-loading page-locked-below-about">
+<body class="tool-select is-loading">
 
   <!-- =====================================================================
        Cinematic Portfolio Opening Sequence (KEVIN. H. Title Reveal)
@@ -117,14 +115,14 @@
             <span id="todo-counter">0/8</span>
           </div>
           <ul class="todo-list" id="todo-list">
-            <li id="completed" data-idx="0"><span class="todo-checkbox"></span><span>fix the cover</span></li>
-            <li id="completed" data-idx="1"><span class="todo-checkbox"></span><span>find the right fonts</span></li>
-            <li id="completed" data-idx="2"><span class="todo-checkbox"></span><span>organize projects</span></li>
-            <li id="completed" data-idx="3"><span class="todo-checkbox"></span><span>add visual assets</span></li>
-            <li id="completed" data-idx="4"><span class="todo-checkbox"></span><span>clean up the layout</span></li>
-            <li id="completed" data-idx="5"><span class="todo-checkbox"></span><span>write the descriptions</span></li>
-            <li id="completed" data-idx="6"><span class="todo-checkbox"></span><span>final check</span></li>
-            <li id="completed" data-idx="7"><span class="todo-checkbox"></span><span>export & done <i class="bi bi-check2-circle"></i></span></li>
+            <li data-idx="0"><span class="todo-checkbox"></span><span>fix the cover</span></li>
+            <li data-idx="1"><span class="todo-checkbox"></span><span>find the right fonts</span></li>
+            <li data-idx="2"><span class="todo-checkbox"></span><span>organize projects</span></li>
+            <li data-idx="3"><span class="todo-checkbox"></span><span>add visual assets</span></li>
+            <li data-idx="4"><span class="todo-checkbox"></span><span>clean up the layout</span></li>
+            <li data-idx="5"><span class="todo-checkbox"></span><span>write the descriptions</span></li>
+            <li data-idx="6"><span class="todo-checkbox"></span><span>final check</span></li>
+            <li data-idx="7"><span class="todo-checkbox"></span><span>export & done <i class="bi bi-check2-circle"></i></span></li>
           </ul>
         </div>
       </div>
@@ -156,10 +154,6 @@
           <span class="year-badge" id="currentYear"></span>
         </div>
       </div>
-
-      <script>
-        document.getElementById("currentYear").textContent = new Date().getFullYear();
-      </script>
 
       <!-- Floating Stickers Cluster -->
       <div class="sticker-cluster">
@@ -244,7 +238,7 @@
         <div class="profile-col">
         <div class="photo-showcase-wrapper">
           <!-- Top Right Denim Star Patch Sticker -->
-          <img src="assets/images/patch-star-denim.png" alt="Star Patch" class="photo-star-patch" width="1669" height="1600" loading="lazy" decoding="async">
+          <img src="assets/images/patch-star-denim.png" alt="Star Patch" class="photo-star-patch" width="320" height="307" loading="lazy" decoding="async">
 
           <!-- Photo Container -->
           <div class="photo-portrait-card">
@@ -356,7 +350,7 @@
 
                 <div class="software-card">
                   <div class="software-icon-frame">
-                    <img src="assets/images/softwares/photoshop.png" alt="Adobe Photoshop" width="1874" height="1874" loading="lazy" decoding="async">
+                    <img src="assets/images/softwares/photoshop.png" alt="Adobe Photoshop" width="256" height="256" loading="lazy" decoding="async">
                   </div>
                   <div class="software-meta">
                     <span class="software-name">Adobe Photoshop</span>
@@ -399,7 +393,7 @@
                   </div>
                 </div>
 
-                <div class="software-card mt-2">
+                <div class="software-card">
                   <div class="software-icon-frame">
                     <img src="assets/images/softwares/capcut.png" alt="Capcut" width="174" height="174" loading="lazy" decoding="async">
                   </div>
@@ -767,6 +761,7 @@
       </div>
       <form id="admin-login-form" style="display:grid;gap:0.75rem;">
         <input id="admin-secret-input" type="password" placeholder="Enter ADMIN_SECRET" required style="width:100%;padding:0.6rem 0.75rem;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#f8fafc;font-size:0.95rem;" />
+        <div id="admin-login-error" style="display:none;color:#ef4444;font-size:0.85rem;"></div>
         <button type="submit" style="padding:0.6rem 1rem;border:none;border-radius:6px;background:#38bdf8;color:#0f172a;font-weight:600;cursor:pointer;">Unlock Admin</button>
       </form>
       <div id="admin-logged-in-actions" style="display:none;gap:0.5rem;">
