@@ -987,12 +987,13 @@ body.is-loading {
 .sticker-cluster {
   display: flex;
   justify-content: space-between;
-  align-items: space-between;
-  gap: 15rem;
+  align-items: center;
+  gap: clamp(1rem, 4vw, 4rem);
+  max-width: 100%;
   margin-bottom: 30px;
-  padding-left:5rem;
-  padding-right:5rem;
-  margin-top:10rem;
+  padding-left: clamp(1rem, 5vw, 5rem);
+  padding-right: clamp(1rem, 5vw, 5rem);
+  margin-top: 10rem;
   position: relative;
 }
 
