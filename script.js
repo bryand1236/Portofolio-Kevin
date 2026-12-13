@@ -537,6 +537,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let isAutoSnapping = false;
     let snapAnimId = null;
     let hasPlayedHandwritingAudio = false;
+    let pendingHandwritingStartAt = null;
     let handwritingAudioCtx = null;
     let handwritingMasterGain = null;
     let handwritingNoiseBuffer = null;
@@ -553,13 +554,20 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function unlockHandwritingAudio() {
       const ctx = getHandwritingAudioContext();
-      if (ctx && ctx.state === 'suspended') {
-        ctx.resume().catch(() => {});
+      if (!ctx) return;
+      if (ctx.state === 'suspended') {
+        ctx.resume().then(() => {
+          if (ctx.state === 'running' && pendingHandwritingStartAt !== null && !hasPlayedHandwritingAudio && !hasTriggered && !aboutSection.classList.contains('open')) {
+            playHandwritingSound();
+          }
+        }).catch(() => {});
+      } else if (ctx.state === 'running' && pendingHandwritingStartAt !== null && !hasPlayedHandwritingAudio && !hasTriggered && !aboutSection.classList.contains('open')) {
+        playHandwritingSound();
       }
     }
 
-    ['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach((evt) => {
-      window.addEventListener(evt, unlockHandwritingAudio, { once: true, passive: true });
+    ['pointerdown', 'click', 'keydown', 'touchstart'].forEach((evt) => {
+      window.addEventListener(evt, unlockHandwritingAudio, { passive: true });
     });
 
     function createNoiseBuffer(ctx) {
@@ -574,7 +582,8 @@ document.addEventListener('DOMContentLoaded', () => {
         b0 = 0.99765 * b0 + white * 0.0990460;
         b1 = 0.96300 * b1 + white * 0.2965164;
         b2 = 0.57000 * b2 + white * 1.0526913;
-        data[i] = (b0 + b1 + b2 + white * 0.1848) * 0.15;
+        const sample = (b0 + b1 + b2 + white * 0.28) * 0.72;
+        data[i] = Math.max(-0.95, Math.min(0.95, sample));
       }
       handwritingNoiseBuffer = buffer;
       return buffer;
@@ -588,12 +597,12 @@ document.addEventListener('DOMContentLoaded', () => {
       const bandpass = ctx.createBiquadFilter();
       bandpass.type = 'bandpass';
       bandpass.frequency.setValueAtTime(freq, startTime);
-      bandpass.frequency.linearRampToValueAtTime(freq * (0.88 + Math.random() * 0.28), startTime + duration);
-      bandpass.Q.value = 2.4;
+      bandpass.frequency.linearRampToValueAtTime(freq * (0.85 + Math.random() * 0.3), startTime + duration);
+      bandpass.Q.value = 1.4;
 
       const highpass = ctx.createBiquadFilter();
       highpass.type = 'highpass';
-      highpass.frequency.value = 650;
+      highpass.frequency.value = 500;
 
       const env = ctx.createGain();
       env.gain.setValueAtTime(0.0001, startTime);
@@ -611,6 +620,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function stopHandwritingSound() {
+      pendingHandwritingStartAt = null;
       if (handwritingStopTimer) {
         clearTimeout(handwritingStopTimer);
         handwritingStopTimer = null;
@@ -631,40 +641,56 @@ document.addEventListener('DOMContentLoaded', () => {
       const ctx = getHandwritingAudioContext();
       if (!ctx) return;
 
+      if (pendingHandwritingStartAt === null) {
+        pendingHandwritingStartAt = performance.now();
+      }
+
       const startScheduling = () => {
         if (hasPlayedHandwritingAudio || hasTriggered || aboutSection.classList.contains('open')) return;
         if (ctx.state !== 'running') return;
         hasPlayedHandwritingAudio = true;
+
+        const elapsedSec = Math.max(0, (performance.now() - pendingHandwritingStartAt) / 1000);
+        pendingHandwritingStartAt = null;
+
         const buffer = createNoiseBuffer(ctx);
         handwritingMasterGain = ctx.createGain();
-        handwritingMasterGain.gain.value = 0.85;
+        handwritingMasterGain.gain.value = 1.0;
         handwritingMasterGain.connect(ctx.destination);
 
         const baseTime = ctx.currentTime + 0.02;
         const lines = [
-          { delay: 0.2, dur: 0.9, energy: 0.055 },
-          { delay: 0.85, dur: 1.45, energy: 0.085 },
-          { delay: 1.95, dur: 1.15, energy: 0.06 },
-          { delay: 2.75, dur: 0.9, energy: 0.055 },
-          { delay: 3.4, dur: 1.35, energy: 0.085 },
-          { delay: 4.4, dur: 1.15, energy: 0.06 }
+          { delay: 0.2, dur: 0.9, energy: 0.36 },
+          { delay: 0.85, dur: 1.45, energy: 0.52 },
+          { delay: 1.95, dur: 1.15, energy: 0.38 },
+          { delay: 2.75, dur: 0.9, energy: 0.36 },
+          { delay: 3.4, dur: 1.35, energy: 0.52 },
+          { delay: 4.4, dur: 1.15, energy: 0.38 }
         ];
 
+        let maxEnd = 0;
         lines.forEach((line) => {
           let cursor = line.delay;
-          const end = line.delay + line.dur - 0.08;
+          const end = line.delay + line.dur - 0.06;
           while (cursor < end) {
             const strokeDur = 0.045 + Math.random() * 0.05;
-            const freq = 2000 + Math.random() * 1400;
-            const peak = line.energy * (0.7 + Math.random() * 0.5);
-            schedulePenStroke(ctx, handwritingMasterGain, buffer, baseTime + cursor, strokeDur, freq, peak);
-            cursor += strokeDur + 0.025 + Math.random() * 0.045;
+            const relStart = cursor - elapsedSec;
+            if (relStart + strokeDur > 0) {
+              const clampedStart = Math.max(0, relStart);
+              const freq = 1700 + Math.random() * 1400;
+              const peak = line.energy * (0.75 + Math.random() * 0.45);
+              schedulePenStroke(ctx, handwritingMasterGain, buffer, baseTime + clampedStart, strokeDur, freq, peak);
+              maxEnd = Math.max(maxEnd, clampedStart + strokeDur);
+            }
+            cursor += strokeDur + 0.022 + Math.random() * 0.04;
           }
         });
 
-        handwritingStopTimer = setTimeout(() => {
-          stopHandwritingSound();
-        }, 5800);
+        if (maxEnd > 0) {
+          handwritingStopTimer = setTimeout(() => {
+            stopHandwritingSound();
+          }, Math.ceil((maxEnd + 0.2) * 1000));
+        }
       };
 
       if (ctx.state === 'suspended') {
