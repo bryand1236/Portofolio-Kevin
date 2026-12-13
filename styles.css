@@ -1210,8 +1210,8 @@ body.page-locked-below-about #contact {
 
 body.page-locked-below-about .profile-academic-grid {
   height: auto;
-  padding-bottom: 420px;
-  margin-bottom: 0;
+  padding-bottom: 0;
+  margin-bottom: 50px;
 }
 
 .about-sticky-frame {
@@ -1220,8 +1220,7 @@ body.page-locked-below-about .profile-academic-grid {
 }
 
 body.page-locked-below-about .about-sticky-frame {
-  position: sticky;
-  top: 0;
+  position: relative;
   min-height: 100vh;
   display: flex;
   align-items: flex-start;

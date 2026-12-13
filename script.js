@@ -536,6 +536,10 @@ document.addEventListener('DOMContentLoaded', () => {
     let hasSnappedToAbout = false;
     let isAutoSnapping = false;
     let snapAnimId = null;
+    let isGateLocked = false;
+    let lockedScrollY = 0;
+    let gateTearProgress = 0;
+    let gateTouchStartY = null;
     const handwritingAudio = document.getElementById('handwriting-audio');
     if (handwritingAudio) handwritingAudio.volume = 0.78;
 
@@ -751,6 +755,7 @@ document.addEventListener('DOMContentLoaded', () => {
         tearGrip.style.opacity = '';
       }
       tearProgress = 0;
+      gateTearProgress = 0;
       hasPlayedTearAudio = false;
     }
 
@@ -759,6 +764,7 @@ document.addEventListener('DOMContentLoaded', () => {
       hasTriggered = true;
       isPointerActive = false;
       isAutoSnapping = false;
+      isGateLocked = false;
       stopHandwritingSound();
       playPaperTearSound();
       if (snapAnimId) {
@@ -789,15 +795,52 @@ document.addEventListener('DOMContentLoaded', () => {
       updateActiveNav();
     }
 
-    function getScrollTearProgress() {
-      const rect = aboutSection.getBoundingClientRect();
-      const maxStickyTravel = 320;
-      if (rect.top >= -4) return 0;
-      return Math.max(0, Math.min(1, (-rect.top - 4) / maxStickyTravel));
+    function lockScrollGate() {
+      if (hasTriggered || aboutSection.classList.contains('open')) return;
+      lockedScrollY = Math.max(0, Math.round(window.scrollY + aboutSection.getBoundingClientRect().top));
+      isGateLocked = true;
+      window.scrollTo({ top: lockedScrollY, behavior: 'instant' });
+      lastScrollY = lockedScrollY;
+      revealPaperText();
+    }
+
+    function applyGateDelta(deltaY) {
+      if (!isGateLocked || hasTriggered) return false;
+      if (deltaY < 0 && gateTearProgress <= 0) {
+        // Allow scrolling back up to hero when tear hasn't started
+        isGateLocked = false;
+        hasSnappedToAbout = false;
+        return false;
+      }
+
+      gateTearProgress = Math.max(0, Math.min(1, gateTearProgress + deltaY / 360));
+      if (gateTearProgress > 0) {
+        profilePaperCover.classList.add('is-tearing');
+        applyTearProgress(gateTearProgress);
+        if (gateTearProgress >= 0.12) {
+          playPaperTearSound();
+        }
+        if (gateTearProgress >= 0.8) {
+          completePaperTear();
+        }
+      } else {
+        resetTearProgress();
+      }
+      return true;
     }
 
     function handleScrollTear() {
       if (hasTriggered || aboutSection.classList.contains('open')) return;
+
+      if (isGateLocked) {
+        const diff = window.scrollY - lockedScrollY;
+        if (diff !== 0) {
+          window.scrollTo({ top: lockedScrollY, behavior: 'instant' });
+          lastScrollY = lockedScrollY;
+          if (diff > 0) applyGateDelta(diff);
+        }
+        return;
+      }
 
       const currentScrollY = window.scrollY;
       const scrollingDown = currentScrollY > lastScrollY;
@@ -816,31 +859,65 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!isPointerActive && !hasSnappedToAbout && scrollingDown && rect.top < window.innerHeight * 0.7 && rect.top > 12) {
         hasSnappedToAbout = true;
         isAutoSnapping = true;
-        smoothSnapTo(currentScrollY + rect.top, 950, revealPaperText);
+        smoothSnapTo(currentScrollY + rect.top, 950, lockScrollGate);
         return;
       }
 
-      if (rect.top <= 12) {
-        revealPaperText();
-      }
-
-      if (isPointerActive) return;
-
-      const progress = getScrollTearProgress();
-      if (progress > 0) {
-        revealPaperText();
-        profilePaperCover.classList.add('is-tearing');
-        applyTearProgress(progress);
-        if (progress >= 0.12) {
-          playPaperTearSound();
-        }
-        if (progress >= 0.8) {
-          completePaperTear();
-        }
-      } else if (tearProgress > 0) {
-        resetTearProgress();
+      if (scrollingDown && rect.top <= 12) {
+        hasSnappedToAbout = true;
+        lockScrollGate();
       }
     }
+
+    window.addEventListener('wheel', (e) => {
+      if (hasTriggered || aboutSection.classList.contains('open')) return;
+      if (isAutoSnapping) {
+        e.preventDefault();
+        return;
+      }
+      if (isGateLocked) {
+        const consumed = applyGateDelta(e.deltaY);
+        if (consumed) {
+          e.preventDefault();
+        }
+      }
+    }, { passive: false });
+
+    window.addEventListener('touchstart', (e) => {
+      if (e.touches && e.touches.length > 0) {
+        gateTouchStartY = e.touches[0].clientY;
+      }
+    }, { passive: true });
+
+    window.addEventListener('touchmove', (e) => {
+      if (hasTriggered || aboutSection.classList.contains('open')) return;
+      if (isAutoSnapping) {
+        e.preventDefault();
+        return;
+      }
+      if (isGateLocked && e.touches && e.touches.length > 0) {
+        const currentY = e.touches[0].clientY;
+        const deltaY = gateTouchStartY !== null ? (gateTouchStartY - currentY) : 0;
+        gateTouchStartY = currentY;
+        const consumed = applyGateDelta(deltaY);
+        if (consumed) {
+          e.preventDefault();
+        }
+      }
+    }, { passive: false });
+
+    window.addEventListener('keydown', (e) => {
+      if (hasTriggered || aboutSection.classList.contains('open') || !isGateLocked) return;
+      const downKeys = ['ArrowDown', 'PageDown', ' ', 'End'];
+      const upKeys = ['ArrowUp', 'PageUp', 'Home'];
+      if (downKeys.includes(e.key)) {
+        e.preventDefault();
+        applyGateDelta(90);
+      } else if (upKeys.includes(e.key)) {
+        const consumed = applyGateDelta(-90);
+        if (consumed) e.preventDefault();
+      }
+    });
 
     window.addEventListener('scroll', handleScrollTear, { passive: true });
     handleScrollTear();
@@ -1739,7 +1816,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // 7b. Fade-In on Scroll (IntersectionObserver)
   (function initScrollReveal() {
     const revealTargets = document.querySelectorAll(
-      '#about, #works .works-header, #works .filter-tabs, #works .works-3d-container, #achievement .achievement-header, #achievement .achievement-stats-ribbon, #achievement .achieve-filter-tabs, #achievement .achievement-grid, #contact'
+      '#works .works-header, #works .filter-tabs, #works .works-3d-container, #achievement .achievement-header, #achievement .achievement-stats-ribbon, #achievement .achieve-filter-tabs, #achievement .achievement-grid, #contact'
     );
     if (!revealTargets.length) return;
 
