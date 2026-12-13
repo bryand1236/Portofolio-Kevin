@@ -616,7 +616,14 @@ document.addEventListener('DOMContentLoaded', () => {
       if (hasTriggered || aboutSection.classList.contains('open')) return;
       hasTriggered = true;
       isPointerActive = false;
+      isAutoSnapping = false;
+      if (snapAnimId) {
+        cancelAnimationFrame(snapAnimId);
+        snapAnimId = null;
+      }
       profilePaperCover.classList.remove('is-tearing');
+
+      const lockedTop = window.scrollY + aboutSection.getBoundingClientRect().top;
 
       if (leftHalf) leftHalf.style.transform = '';
       if (rightHalf) rightHalf.style.transform = '';
@@ -632,15 +639,17 @@ document.addEventListener('DOMContentLoaded', () => {
       aboutContent.inert = false;
 
       document.body.classList.remove('page-locked-below-about');
+      if (window.scrollY > lockedTop) {
+        window.scrollTo({ top: lockedTop, behavior: 'instant' });
+      }
       updateActiveNav();
     }
 
     function getScrollTearProgress() {
       const rect = aboutSection.getBoundingClientRect();
-      const startY = -20;
-      const tearDistance = Math.min(340, Math.max(200, window.innerHeight * 0.38));
-      if (rect.top >= startY) return 0;
-      return Math.max(0, Math.min(1, (startY - rect.top) / tearDistance));
+      const maxStickyTravel = Math.max(260, aboutSection.offsetHeight - window.innerHeight - 40);
+      if (rect.top >= -10) return 0;
+      return Math.max(0, Math.min(1, (-rect.top - 10) / maxStickyTravel));
     }
 
     function handleScrollTear() {
