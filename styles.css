@@ -1238,6 +1238,15 @@ body.page-locked-below-about .profile-paper-cover {
   height: 100%;
 }
 
+body.page-locked-below-about .nb-paper-half {
+  justify-content: flex-start;
+}
+
+body.page-locked-below-about .nb-half-content {
+  height: 100vh;
+  justify-content: center;
+}
+
 .profile-academic-grid {
   position: relative;
   isolation: isolate;
