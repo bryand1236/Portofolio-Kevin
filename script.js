@@ -92,7 +92,7 @@
     if (wanderers.length === 0) {
       initWanderers(w, h);
     }
-    if (!isRunning) {
+    if (!isRunning && !document.hidden) {
       isRunning = true;
       animId = requestAnimationFrame(animate);
     }
@@ -122,7 +122,7 @@
   }
 
   function animate() {
-    if (isMobile()) {
+    if (isMobile() || document.hidden) {
       isRunning = false;
       animId = null;
       return;
@@ -341,6 +341,19 @@
     mouseY = -9999;
   });
 
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      if (animId !== null) {
+        cancelAnimationFrame(animId);
+        animId = null;
+      }
+      isRunning = false;
+    } else if (!isRunning && !isMobile()) {
+      isRunning = true;
+      animId = requestAnimationFrame(animate);
+    }
+  });
+
   window.addEventListener('resize', resize);
   // Wait for DOM + images to settle so document height is accurate
   window.addEventListener('load', function () {
@@ -498,40 +511,6 @@ document.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('scroll', updateActiveNav, { passive: true });
   updateActiveNav();
 
-  // ── Audio / Floating Media Player (Whitney Houston - Greatest Love of All) ──
-  const audioEl = document.getElementById('whitney-audio');
-  const mediaPlayerWidget = document.getElementById('media-player-widget');
-  const btnPlayPause = document.getElementById('btn-play-pause');
-  const btnRepeat = document.getElementById('btn-player-repeat');
-  const btnPrev = document.getElementById('btn-player-prev');
-  const btnNext = document.getElementById('btn-player-next');
-  const btnShuffle = document.getElementById('btn-player-shuffle');
-  const progressBar = document.getElementById('mini-progress-bar');
-  const progressFill = document.getElementById('mini-progress-fill');
-
-  function updatePlayerUI(isPlaying) {
-    if (!btnPlayPause) return;
-    if (isPlaying) {
-      btnPlayPause.innerHTML = '<i class="bi bi-pause-fill"></i>';
-      if (mediaPlayerWidget) mediaPlayerWidget.classList.add('is-playing');
-    } else {
-      btnPlayPause.innerHTML = '<i class="bi bi-play-fill"></i>';
-      if (mediaPlayerWidget) mediaPlayerWidget.classList.remove('is-playing');
-    }
-  }
-
-  function startAudioPlayback() {
-    if (!audioEl) return;
-    audioEl.volume = 0.3; // Comfortably turned down to 30%
-    if (audioEl.paused) {
-      audioEl.play().then(() => {
-        updatePlayerUI(true);
-      }).catch((err) => {
-        console.warn('Audio playback prevented:', err);
-      });
-    }
-  }
-
   // ── Notebook Paper Cover: Interactive Real-Time Paper Tear ──────────────
   const profilePaperCover = document.getElementById('profile-paper-cover');
   const aboutSection = document.getElementById('about');
@@ -578,7 +557,6 @@ document.addEventListener('DOMContentLoaded', () => {
       if (hasTriggered || aboutSection.classList.contains('open')) return;
       hasTriggered = true;
       profilePaperCover.classList.remove('is-tearing');
-      startAudioPlayback();
 
       if (leftHalf) leftHalf.style.transform = '';
       if (rightHalf) rightHalf.style.transform = '';
@@ -724,92 +702,6 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
   });
-
-  // 3. Audio / Floating Media Player Controls
-  if (audioEl) {
-    if (btnPlayPause) {
-      btnPlayPause.addEventListener('click', () => {
-        if (audioEl.paused) {
-          startAudioPlayback();
-        } else {
-          audioEl.pause();
-          updatePlayerUI(false);
-        }
-      });
-    }
-
-    audioEl.addEventListener('play', () => updatePlayerUI(true));
-    audioEl.addEventListener('pause', () => updatePlayerUI(false));
-
-    // Progress Bar Updates
-    audioEl.addEventListener('timeupdate', () => {
-      if (progressFill && audioEl.duration) {
-        const pct = (audioEl.currentTime / audioEl.duration) * 100;
-        progressFill.style.width = `${pct}%`;
-      }
-    });
-
-    // Song ended
-    audioEl.addEventListener('ended', () => {
-      if (!audioEl.loop) {
-        updatePlayerUI(false);
-        if (progressFill) progressFill.style.width = '0%';
-      }
-    });
-
-    // Click / Drag to seek
-    if (progressBar) {
-      progressBar.addEventListener('click', (e) => {
-        if (!audioEl.duration) return;
-        const rect = progressBar.getBoundingClientRect();
-        const clickRatio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-        audioEl.currentTime = clickRatio * audioEl.duration;
-        if (progressFill) progressFill.style.width = `${clickRatio * 100}%`;
-      });
-    }
-
-    // Repeat / Loop Toggle
-    if (btnRepeat) {
-      btnRepeat.addEventListener('click', () => {
-        audioEl.loop = !audioEl.loop;
-        btnRepeat.classList.toggle('active', audioEl.loop);
-      });
-    }
-
-    // Rewind / Previous: restart or rewind 10s
-    if (btnPrev) {
-      btnPrev.addEventListener('click', () => {
-        if (audioEl.currentTime > 3) {
-          audioEl.currentTime = 0;
-        } else {
-          audioEl.currentTime = Math.max(0, audioEl.currentTime - 10);
-        }
-      });
-    }
-
-    // Forward / Next: jump forward 10s
-    if (btnNext) {
-      btnNext.addEventListener('click', () => {
-        if (audioEl.duration) {
-          audioEl.currentTime = Math.min(audioEl.duration, audioEl.currentTime + 10);
-        }
-      });
-    }
-
-    // Shuffle / Chorus Jump: jumps straight to the chorus (1:31 / 91s)
-    if (btnShuffle) {
-      btnShuffle.addEventListener('click', () => {
-        if (audioEl.duration) {
-          audioEl.currentTime = 91.0;
-          if (audioEl.paused) {
-            startAudioPlayback();
-          }
-          btnShuffle.classList.add('active');
-          setTimeout(() => btnShuffle.classList.remove('active'), 1200);
-        }
-      });
-    }
-  }
 
   // ── 4. Works 3D Cylindrical Carousel ─────────────────────────────────
   const WORKS_DATA = [
@@ -1557,7 +1449,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } else {
       backToTop.classList.remove('visible');
     }
-  });
+  }, { passive: true });
 
   backToTop.addEventListener('click', () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
