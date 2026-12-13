@@ -536,6 +536,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let hasSnappedToAbout = false;
     let isAutoSnapping = false;
     let snapAnimId = null;
+    let snapSettleTimer = null;
     let isGateLocked = false;
     let lockedScrollY = 0;
     let targetGateTearProgress = 0;
@@ -861,14 +862,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function applyGateDelta(deltaY) {
       if (!isGateLocked || hasTriggered) return false;
+      if (deltaY < 0 && targetGateTearProgress <= 0 && tearProgress <= 0.005) {
+        // Always allow scrolling back up to hero when tear hasn't started
+        isGateLocked = false;
+        isHandwritingBusy = false;
+        hasSnappedToAbout = false;
+        if (handwritingLockTimer) {
+          clearTimeout(handwritingLockTimer);
+          handwritingLockTimer = null;
+        }
+        return false;
+      }
       if (isHandwritingBusy) {
         return true;
-      }
-      if (deltaY < 0 && targetGateTearProgress <= 0 && tearProgress <= 0.005) {
-        // Allow scrolling back up to hero when tear hasn't started
-        isGateLocked = false;
-        hasSnappedToAbout = false;
-        return false;
       }
 
       targetGateTearProgress = Math.max(0, Math.min(1, targetGateTearProgress + deltaY / 520));
@@ -897,18 +903,34 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const rect = aboutSection.getBoundingClientRect();
 
-      if (rect.top > window.innerHeight * 0.72) {
+      if (rect.top > window.innerHeight * 0.55) {
         hasSnappedToAbout = false;
+        if (snapSettleTimer) {
+          clearTimeout(snapSettleTimer);
+          snapSettleTimer = null;
+        }
       }
 
       if (isAutoSnapping) {
         return;
       }
 
-      if (!isPointerActive && !hasSnappedToAbout && scrollingDown && rect.top < window.innerHeight * 0.7 && rect.top > 12) {
-        hasSnappedToAbout = true;
-        isAutoSnapping = true;
-        smoothSnapTo(currentScrollY + rect.top, 950, lockScrollGate);
+      if (snapSettleTimer) {
+        clearTimeout(snapSettleTimer);
+        snapSettleTimer = null;
+      }
+
+      if (!isPointerActive && !hasSnappedToAbout && scrollingDown && rect.top < window.innerHeight * 0.45 && rect.top > 12) {
+        snapSettleTimer = setTimeout(() => {
+          snapSettleTimer = null;
+          if (hasTriggered || isPointerActive || isGateLocked || aboutSection.classList.contains('open')) return;
+          const curRect = aboutSection.getBoundingClientRect();
+          if (curRect.top < window.innerHeight * 0.48 && curRect.top > 12) {
+            hasSnappedToAbout = true;
+            isAutoSnapping = true;
+            smoothSnapTo(window.scrollY + curRect.top, 750, lockScrollGate);
+          }
+        }, 140);
         return;
       }
 
@@ -918,9 +940,28 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
 
+    function cancelAutoSnap() {
+      if (snapSettleTimer) {
+        clearTimeout(snapSettleTimer);
+        snapSettleTimer = null;
+      }
+      if (isAutoSnapping) {
+        isAutoSnapping = false;
+        if (snapAnimId) {
+          cancelAnimationFrame(snapAnimId);
+          snapAnimId = null;
+        }
+      }
+    }
+
     window.addEventListener('wheel', (e) => {
       if (hasTriggered || aboutSection.classList.contains('open')) return;
       if (isAutoSnapping) {
+        if (e.deltaY < 0) {
+          cancelAutoSnap();
+          hasSnappedToAbout = false;
+          return;
+        }
         e.preventDefault();
         return;
       }
@@ -940,17 +981,24 @@ document.addEventListener('DOMContentLoaded', () => {
 
     window.addEventListener('touchmove', (e) => {
       if (hasTriggered || aboutSection.classList.contains('open')) return;
-      if (isAutoSnapping) {
-        e.preventDefault();
-        return;
-      }
-      if (isGateLocked && e.touches && e.touches.length > 0) {
+      if (e.touches && e.touches.length > 0) {
         const currentY = e.touches[0].clientY;
         const deltaY = gateTouchStartY !== null ? (gateTouchStartY - currentY) : 0;
         gateTouchStartY = currentY;
-        const consumed = applyGateDelta(deltaY);
-        if (consumed) {
+        if (isAutoSnapping) {
+          if (deltaY < -4) {
+            cancelAutoSnap();
+            hasSnappedToAbout = false;
+            return;
+          }
           e.preventDefault();
+          return;
+        }
+        if (isGateLocked) {
+          const consumed = applyGateDelta(deltaY);
+          if (consumed) {
+            e.preventDefault();
+          }
         }
       }
     }, { passive: false });
