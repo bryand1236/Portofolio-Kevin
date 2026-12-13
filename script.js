@@ -538,8 +538,11 @@ document.addEventListener('DOMContentLoaded', () => {
     let snapAnimId = null;
     let isGateLocked = false;
     let lockedScrollY = 0;
-    let gateTearProgress = 0;
+    let targetGateTearProgress = 0;
+    let tearAnimId = null;
     let gateTouchStartY = null;
+    let isHandwritingBusy = false;
+    let handwritingLockTimer = null;
     const handwritingAudio = document.getElementById('handwriting-audio');
     if (handwritingAudio) handwritingAudio.volume = 0.78;
 
@@ -694,6 +697,16 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!aboutSection.classList.contains('paper-text-revealed')) {
         aboutSection.classList.add('paper-text-revealed');
         playHandwritingSound();
+
+        const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (!prefersReduced) {
+          isHandwritingBusy = true;
+          if (handwritingLockTimer) clearTimeout(handwritingLockTimer);
+          handwritingLockTimer = setTimeout(() => {
+            isHandwritingBusy = false;
+            handwritingLockTimer = null;
+          }, 5450);
+        }
       }
     }
 
@@ -755,7 +768,7 @@ document.addEventListener('DOMContentLoaded', () => {
         tearGrip.style.opacity = '';
       }
       tearProgress = 0;
-      gateTearProgress = 0;
+      targetGateTearProgress = 0;
       hasPlayedTearAudio = false;
     }
 
@@ -765,6 +778,15 @@ document.addEventListener('DOMContentLoaded', () => {
       isPointerActive = false;
       isAutoSnapping = false;
       isGateLocked = false;
+      isHandwritingBusy = false;
+      if (handwritingLockTimer) {
+        clearTimeout(handwritingLockTimer);
+        handwritingLockTimer = null;
+      }
+      if (tearAnimId) {
+        cancelAnimationFrame(tearAnimId);
+        tearAnimId = null;
+      }
       stopHandwritingSound();
       playPaperTearSound();
       if (snapAnimId) {
@@ -804,27 +826,54 @@ document.addEventListener('DOMContentLoaded', () => {
       revealPaperText();
     }
 
+    function stepGateTear() {
+      if (hasTriggered || !isGateLocked || isPointerActive) {
+        tearAnimId = null;
+        return;
+      }
+
+      const diff = targetGateTearProgress - tearProgress;
+      const nextProgress = Math.abs(diff) < 0.002
+        ? targetGateTearProgress
+        : tearProgress + diff * 0.14;
+
+      if (nextProgress > 0.001) {
+        profilePaperCover.classList.add('is-tearing');
+        applyTearProgress(nextProgress);
+        if (nextProgress >= 0.12) {
+          playPaperTearSound();
+        }
+        if (nextProgress >= 0.8) {
+          tearAnimId = null;
+          completePaperTear();
+          return;
+        }
+      } else {
+        resetTearProgress();
+      }
+
+      if (Math.abs(targetGateTearProgress - tearProgress) >= 0.002) {
+        tearAnimId = requestAnimationFrame(stepGateTear);
+      } else {
+        tearAnimId = null;
+      }
+    }
+
     function applyGateDelta(deltaY) {
       if (!isGateLocked || hasTriggered) return false;
-      if (deltaY < 0 && gateTearProgress <= 0) {
+      if (isHandwritingBusy) {
+        return true;
+      }
+      if (deltaY < 0 && targetGateTearProgress <= 0 && tearProgress <= 0.005) {
         // Allow scrolling back up to hero when tear hasn't started
         isGateLocked = false;
         hasSnappedToAbout = false;
         return false;
       }
 
-      gateTearProgress = Math.max(0, Math.min(1, gateTearProgress + deltaY / 360));
-      if (gateTearProgress > 0) {
-        profilePaperCover.classList.add('is-tearing');
-        applyTearProgress(gateTearProgress);
-        if (gateTearProgress >= 0.12) {
-          playPaperTearSound();
-        }
-        if (gateTearProgress >= 0.8) {
-          completePaperTear();
-        }
-      } else {
-        resetTearProgress();
+      targetGateTearProgress = Math.max(0, Math.min(1, targetGateTearProgress + deltaY / 520));
+      if (!tearAnimId) {
+        tearAnimId = requestAnimationFrame(stepGateTear);
       }
       return true;
     }
