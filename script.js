@@ -555,20 +555,34 @@ document.addEventListener('DOMContentLoaded', () => {
     function unlockHandwritingAudio() {
       const ctx = getHandwritingAudioContext();
       if (!ctx) return;
+      const onUnlocked = () => {
+        const soundPrompt = document.getElementById('paper-sound-prompt');
+        if (soundPrompt) soundPrompt.remove();
+        if (pendingHandwritingStartAt !== null && !hasPlayedHandwritingAudio && !hasTriggered && !aboutSection.classList.contains('open')) {
+          playHandwritingSound();
+        }
+      };
       if (ctx.state === 'suspended') {
         ctx.resume().then(() => {
-          if (ctx.state === 'running' && pendingHandwritingStartAt !== null && !hasPlayedHandwritingAudio && !hasTriggered && !aboutSection.classList.contains('open')) {
-            playHandwritingSound();
-          }
+          if (ctx.state === 'running') onUnlocked();
         }).catch(() => {});
-      } else if (ctx.state === 'running' && pendingHandwritingStartAt !== null && !hasPlayedHandwritingAudio && !hasTriggered && !aboutSection.classList.contains('open')) {
-        playHandwritingSound();
+      } else if (ctx.state === 'running') {
+        onUnlocked();
       }
     }
 
     ['pointerdown', 'click', 'keydown', 'touchstart'].forEach((evt) => {
       window.addEventListener(evt, unlockHandwritingAudio, { passive: true });
     });
+
+    function showAudioUnlockHint() {
+      if (document.getElementById('paper-sound-prompt')) return;
+      const hint = document.createElement('div');
+      hint.id = 'paper-sound-prompt';
+      hint.textContent = 'Click anywhere for handwriting & tear sound';
+      hint.style.cssText = 'position:absolute;bottom:24px;left:50%;transform:translateX(-50%);z-index:30;background:#141413;color:#faf7f0;font-family:var(--font-mono);font-size:11px;padding:6px 14px;border-radius:999px;opacity:0.82;pointer-events:auto;cursor:pointer;white-space:nowrap;';
+      profilePaperCover.appendChild(hint);
+    }
 
     function createNoiseBuffer(ctx) {
       if (handwritingNoiseBuffer) return handwritingNoiseBuffer;
@@ -635,9 +649,47 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
 
+    function playPaperTearSound() {
+      const ctx = getHandwritingAudioContext();
+      if (!ctx) return;
+      const triggerRip = () => {
+        if (ctx.state !== 'running') return;
+        const buffer = createNoiseBuffer(ctx);
+        const now = ctx.currentTime + 0.01;
+        const dur = 0.42;
+
+        const src = ctx.createBufferSource();
+        src.buffer = buffer;
+        src.loop = true;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(2800, now);
+        filter.frequency.exponentialRampToValueAtTime(900, now + dur);
+        filter.Q.value = 1.1;
+
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(0.55, now + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+
+        src.start(now, 0, dur + 0.02);
+        src.stop(now + dur + 0.03);
+      };
+
+      if (ctx.state === 'suspended') {
+        ctx.resume().then(triggerRip).catch(() => {});
+      } else {
+        triggerRip();
+      }
+    }
+
     function playHandwritingSound() {
       if (hasPlayedHandwritingAudio) return;
-      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       const ctx = getHandwritingAudioContext();
       if (!ctx) return;
 
@@ -647,10 +699,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const startScheduling = () => {
         if (hasPlayedHandwritingAudio || hasTriggered || aboutSection.classList.contains('open')) return;
-        if (ctx.state !== 'running') return;
+        if (ctx.state !== 'running') {
+          showAudioUnlockHint();
+          return;
+        }
+        const soundPrompt = document.getElementById('paper-sound-prompt');
+        if (soundPrompt) soundPrompt.remove();
         hasPlayedHandwritingAudio = true;
 
-        const elapsedSec = Math.max(0, (performance.now() - pendingHandwritingStartAt) / 1000);
+        const rawElapsed = Math.max(0, (performance.now() - pendingHandwritingStartAt) / 1000);
+        // If unlocked late after the text already finished animating, replay the sound freshly
+        const elapsedSec = rawElapsed > 4.2 ? 0 : rawElapsed;
         pendingHandwritingStartAt = null;
 
         const buffer = createNoiseBuffer(ctx);
@@ -694,7 +753,13 @@ document.addEventListener('DOMContentLoaded', () => {
       };
 
       if (ctx.state === 'suspended') {
-        ctx.resume().then(startScheduling).catch(() => {});
+        ctx.resume().then(() => {
+          if (ctx.state === 'running') {
+            startScheduling();
+          } else {
+            showAudioUnlockHint();
+          }
+        }).catch(() => showAudioUnlockHint());
       } else {
         startScheduling();
       }
@@ -741,9 +806,7 @@ document.addEventListener('DOMContentLoaded', () => {
       snapAnimId = requestAnimationFrame(step);
     }
 
-    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      aboutSection.classList.add('paper-text-revealed');
-    } else if ('IntersectionObserver' in window) {
+    if ('IntersectionObserver' in window) {
       const paperTextObserver = new IntersectionObserver((entries, obs) => {
         entries.forEach((entry) => {
           if (entry.isIntersecting) {
@@ -751,19 +814,19 @@ document.addEventListener('DOMContentLoaded', () => {
             obs.unobserve(entry.target);
           }
         });
-      }, { threshold: 0.15 });
-      paperTextObserver.observe(aboutSection);
+      }, { threshold: 0.08 });
+      paperTextObserver.observe(profilePaperCover);
     } else {
-      aboutSection.classList.add('paper-text-revealed');
+      revealPaperText();
     }
 
     function applyTearProgress(p) {
       tearProgress = Math.max(0, Math.min(1, p));
       if (leftHalf) {
-        leftHalf.style.transform = `translate3d(${-tearProgress * 18}%, ${tearProgress * 10}px, 0) rotate(${-tearProgress * 8}deg)`;
+        leftHalf.style.transform = `translate3d(${-tearProgress * 26}%, ${tearProgress * 22}px, 0) rotate(${-tearProgress * 10}deg)`;
       }
       if (rightHalf) {
-        rightHalf.style.transform = `translate3d(${tearProgress * 18}%, ${tearProgress * 10}px, 0) rotate(${tearProgress * 8}deg)`;
+        rightHalf.style.transform = `translate3d(${tearProgress * 26}%, ${tearProgress * 22}px, 0) rotate(${tearProgress * 10}deg)`;
       }
       if (tearGrip) {
         tearGrip.style.transform = `translateY(${tearProgress * 180}px)`;
@@ -788,6 +851,9 @@ document.addEventListener('DOMContentLoaded', () => {
       isPointerActive = false;
       isAutoSnapping = false;
       stopHandwritingSound();
+      playPaperTearSound();
+      const soundPrompt = document.getElementById('paper-sound-prompt');
+      if (soundPrompt) soundPrompt.remove();
       if (snapAnimId) {
         cancelAnimationFrame(snapAnimId);
         snapAnimId = null;
@@ -818,9 +884,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function getScrollTearProgress() {
       const rect = aboutSection.getBoundingClientRect();
-      const maxStickyTravel = Math.max(260, aboutSection.offsetHeight - window.innerHeight - 40);
-      if (rect.top >= -10) return 0;
-      return Math.max(0, Math.min(1, (-rect.top - 10) / maxStickyTravel));
+      const maxStickyTravel = Math.max(200, Math.min(420, aboutSection.offsetHeight - window.innerHeight - 20));
+      if (rect.top >= -4) return 0;
+      return Math.max(0, Math.min(1, (-rect.top - 4) / maxStickyTravel));
     }
 
     function handleScrollTear() {
@@ -844,7 +910,7 @@ document.addEventListener('DOMContentLoaded', () => {
         hasSnappedToAbout = true;
         isAutoSnapping = true;
         revealPaperText();
-        smoothSnapTo(currentScrollY + rect.top, 1400);
+        smoothSnapTo(currentScrollY + rect.top, 950);
         return;
       }
 
@@ -852,9 +918,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const progress = getScrollTearProgress();
       if (progress > 0) {
+        revealPaperText();
         profilePaperCover.classList.add('is-tearing');
-        applyTearProgress(progress * 0.85);
-        if (progress >= 0.95) {
+        applyTearProgress(progress);
+        if (progress >= 0.85) {
           completePaperTear();
         }
       } else if (tearProgress > 0) {
@@ -867,6 +934,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     profilePaperCover.addEventListener('pointerdown', (e) => {
       if (hasTriggered || aboutSection.classList.contains('open')) return;
+      if (e.target.closest('#paper-sound-prompt')) return;
       isPointerActive = true;
       didDrag = false;
       pointerStartX = e.clientX;
