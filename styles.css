@@ -1209,7 +1209,8 @@ body.page-locked-below-about #contact {
 }
 
 body.page-locked-below-about .profile-academic-grid {
-  height: 160vh;
+  height: auto;
+  padding-bottom: 420px;
   margin-bottom: 0;
 }
 
@@ -1221,7 +1222,7 @@ body.page-locked-below-about .profile-academic-grid {
 body.page-locked-below-about .about-sticky-frame {
   position: sticky;
   top: 0;
-  height: 100vh;
+  min-height: 100vh;
   display: flex;
   align-items: flex-start;
   padding-top: 36px;
@@ -1229,8 +1230,6 @@ body.page-locked-below-about .about-sticky-frame {
 
 body.page-locked-below-about .about-sticky-frame .about-section-content {
   width: 100%;
-  max-height: calc(100vh - 36px);
-  overflow: hidden;
 }
 
 body.page-locked-below-about .profile-paper-cover {

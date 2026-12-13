@@ -571,20 +571,6 @@ document.addEventListener('DOMContentLoaded', () => {
       return buffer;
     }
 
-    function showAudioUnlockHint() {
-      if (document.getElementById('paper-sound-prompt')) return;
-      const hint = document.createElement('div');
-      hint.id = 'paper-sound-prompt';
-      hint.textContent = 'Click anywhere for handwriting & tear sound';
-      hint.style.cssText = 'position:absolute;bottom:24px;left:50%;transform:translateX(-50%);z-index:30;background:#141413;color:#faf7f0;font-family:var(--font-mono);font-size:11px;padding:6px 14px;border-radius:999px;opacity:0.86;pointer-events:auto;cursor:pointer;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,0.2);';
-      profilePaperCover.appendChild(hint);
-    }
-
-    function removeAudioUnlockHint() {
-      const soundPrompt = document.getElementById('paper-sound-prompt');
-      if (soundPrompt) soundPrompt.remove();
-    }
-
     function primeMediaElement(el) {
       if (!el || el.dataset.primed === '1') return Promise.resolve(true);
       const prevMuted = el.muted;
@@ -613,15 +599,12 @@ document.addEventListener('DOMContentLoaded', () => {
         ctx.resume().catch(() => {});
       }
       primeMediaElement(handwritingAudio).then((hwOk) => {
-        if (hwOk) {
-          removeAudioUnlockHint();
-          if (pendingHandwritingReplay && !hasPlayedHandwritingAudio && !hasTriggered && !aboutSection.classList.contains('open')) {
-            pendingHandwritingReplay = false;
-            aboutSection.classList.remove('paper-text-revealed');
-            void aboutSection.offsetWidth;
-            aboutSection.classList.add('paper-text-revealed');
-            playHandwritingSound();
-          }
+        if (hwOk && pendingHandwritingReplay && !hasPlayedHandwritingAudio && !hasTriggered && !aboutSection.classList.contains('open')) {
+          pendingHandwritingReplay = false;
+          aboutSection.classList.remove('paper-text-revealed');
+          void aboutSection.offsetWidth;
+          aboutSection.classList.add('paper-text-revealed');
+          playHandwritingSound();
         }
       });
     }
@@ -695,14 +678,11 @@ document.addEventListener('DOMContentLoaded', () => {
           hasPlayedHandwritingAudio = true;
           pendingHandwritingReplay = false;
           handwritingAudio.dataset.primed = '1';
-          removeAudioUnlockHint();
         }).catch(() => {
           pendingHandwritingReplay = true;
-          showAudioUnlockHint();
         });
       } else {
         hasPlayedHandwritingAudio = true;
-        removeAudioUnlockHint();
       }
     }
 
@@ -781,8 +761,6 @@ document.addEventListener('DOMContentLoaded', () => {
       isAutoSnapping = false;
       stopHandwritingSound();
       playPaperTearSound();
-      const soundPrompt = document.getElementById('paper-sound-prompt');
-      if (soundPrompt) soundPrompt.remove();
       if (snapAnimId) {
         cancelAnimationFrame(snapAnimId);
         snapAnimId = null;
@@ -813,7 +791,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function getScrollTearProgress() {
       const rect = aboutSection.getBoundingClientRect();
-      const maxStickyTravel = Math.max(200, Math.min(420, aboutSection.offsetHeight - window.innerHeight - 20));
+      const maxStickyTravel = 320;
       if (rect.top >= -4) return 0;
       return Math.max(0, Math.min(1, (-rect.top - 4) / maxStickyTravel));
     }
@@ -856,7 +834,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (progress >= 0.12) {
           playPaperTearSound();
         }
-        if (progress >= 0.85) {
+        if (progress >= 0.8) {
           completePaperTear();
         }
       } else if (tearProgress > 0) {
@@ -869,7 +847,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     profilePaperCover.addEventListener('pointerdown', (e) => {
       if (hasTriggered || aboutSection.classList.contains('open')) return;
-      if (e.target.closest('#paper-sound-prompt')) return;
       isPointerActive = true;
       didDrag = false;
       pointerStartX = e.clientX;
