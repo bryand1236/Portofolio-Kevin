@@ -476,7 +476,11 @@ document.addEventListener('DOMContentLoaded', () => {
     link.addEventListener('click', (e) => {
       const targetId = link.getAttribute('href');
       if (targetId && targetId.startsWith('#')) {
-        const targetEl = document.querySelector(targetId);
+        const isLockedSection = document.body.classList.contains('page-locked-below-about') &&
+          (targetId === '#works' || targetId === '#achievement' || targetId === '#contact');
+        const targetEl = isLockedSection
+          ? document.getElementById('about')
+          : document.querySelector(targetId);
         if (targetEl) {
           e.preventDefault();
           e.stopPropagation();
@@ -502,6 +506,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const scrollY = window.scrollY + window.innerHeight / 3;
     let current = navSections[0];
     for (const s of navSections) {
+      if (s.target.offsetParent === null) continue;
       if (s.target.offsetTop <= scrollY) current = s;
     }
     sideNavLinks.forEach(l => l.classList.remove('active'));
@@ -556,17 +561,50 @@ document.addEventListener('DOMContentLoaded', () => {
     function completePaperTear() {
       if (hasTriggered || aboutSection.classList.contains('open')) return;
       hasTriggered = true;
+      isPointerActive = false;
       profilePaperCover.classList.remove('is-tearing');
 
       if (leftHalf) leftHalf.style.transform = '';
       if (rightHalf) rightHalf.style.transform = '';
+      if (tearGrip) {
+        tearGrip.style.transform = '';
+        tearGrip.style.opacity = '';
+      }
       if (tearSpine) tearSpine.style.opacity = '0';
 
       aboutSection.classList.add('open');
       profilePaperCover.setAttribute('aria-expanded', 'true');
       aboutContent.removeAttribute('aria-hidden');
       aboutContent.inert = false;
+
+      document.body.classList.remove('page-locked-below-about');
+      updateActiveNav();
     }
+
+    function getScrollTearProgress() {
+      const rect = aboutSection.getBoundingClientRect();
+      const startY = window.innerHeight * 0.35;
+      const tearDistance = Math.min(360, Math.max(180, window.innerHeight * 0.42));
+      if (rect.top >= startY) return 0;
+      return Math.max(0, Math.min(1, (startY - rect.top) / tearDistance));
+    }
+
+    function handleScrollTear() {
+      if (hasTriggered || isPointerActive || aboutSection.classList.contains('open')) return;
+      const progress = getScrollTearProgress();
+      if (progress > 0) {
+        profilePaperCover.classList.add('is-tearing');
+        applyTearProgress(progress * 0.85);
+        if (progress >= 0.95) {
+          completePaperTear();
+        }
+      } else if (tearProgress > 0) {
+        resetTearProgress();
+      }
+    }
+
+    window.addEventListener('scroll', handleScrollTear, { passive: true });
+    handleScrollTear();
 
     profilePaperCover.addEventListener('pointerdown', (e) => {
       if (hasTriggered || aboutSection.classList.contains('open')) return;
@@ -600,13 +638,14 @@ document.addEventListener('DOMContentLoaded', () => {
         completePaperTear();
       } else {
         resetTearProgress();
+        handleScrollTear();
       }
     });
 
     window.addEventListener('pointercancel', () => {
       if (!isPointerActive || hasTriggered) return;
       isPointerActive = false;
-      resetTearProgress();
+      handleScrollTear();
     });
 
     profilePaperCover.addEventListener('keydown', (e) => {
@@ -1454,6 +1493,36 @@ document.addEventListener('DOMContentLoaded', () => {
   backToTop.addEventListener('click', () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
+
+  // 7b. Fade-In on Scroll (IntersectionObserver)
+  (function initScrollReveal() {
+    const revealTargets = document.querySelectorAll(
+      '#about, #works .works-header, #works .filter-tabs, #works .works-3d-container, #achievement .achievement-header, #achievement .achievement-stats-ribbon, #achievement .achieve-filter-tabs, #achievement .achievement-grid, #contact'
+    );
+    if (!revealTargets.length) return;
+
+    const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced || !('IntersectionObserver' in window)) {
+      revealTargets.forEach((el) => el.classList.add('is-visible'));
+      return;
+    }
+
+    revealTargets.forEach((el) => el.classList.add('scroll-reveal'));
+
+    const observer = new IntersectionObserver((entries, obs) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-visible');
+          obs.unobserve(entry.target);
+        }
+      });
+    }, {
+      threshold: 0.02,
+      rootMargin: '0px 0px -40px 0px'
+    });
+
+    revealTargets.forEach((el) => observer.observe(el));
+  })();
 
   // 8. Interactive Autonomous Animated Resize Box
   const portfolioBox = document.getElementById('portfolio-box');
