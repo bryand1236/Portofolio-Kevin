@@ -67,6 +67,14 @@
     }
     .item small { color: var(--muted); display: block; }
     #status { font-size: 0.9rem; color: var(--accent); min-height: 1.2rem; }
+    .sub-section { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--border); }
+    .sub-section:first-of-type { margin-top: 0; padding-top: 0; border-top: none; }
+    h3 { margin: 0 0 0.75rem; font-size: 1rem; color: var(--text); }
+    .preview-row { display: flex; align-items: center; gap: 1rem; margin-bottom: 0.75rem; }
+    .thumb { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); }
+    .flag-thumb { width: 32px; height: 22px; object-fit: cover; border-radius: 3px; border: 1px solid var(--border); }
+    .item-left { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
+    button.secondary { background: #475569; color: #fff; }
   </style>
 </head>
 <body>
@@ -114,6 +122,60 @@
         </div>
       </form>
       <div id="certs-list" class="list"></div>
+    </div>
+
+    <div class="card">
+      <h2>Profile Archive Settings</h2>
+
+      <div class="sub-section">
+        <h3>Profile Picture</h3>
+        <div class="preview-row">
+          <img id="profile-pic-preview" class="thumb" src="assets/images/profile-kevin.jpg" alt="Profile Preview" />
+          <small id="profile-pic-path" style="color:var(--muted);word-break:break-all;">Default: assets/images/profile-kevin.jpg</small>
+        </div>
+        <form id="profile-pic-form">
+          <input name="img_file" type="file" accept="image/*" />
+          <input name="img_url" placeholder="Or paste image URL / path" />
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+            <button type="submit">Save Profile Picture</button>
+            <button type="button" class="secondary" id="reset-profile-pic-btn">Reset to Default</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="sub-section">
+        <h3>Languages</h3>
+        <form id="lang-form">
+          <input name="name" placeholder="Language Name (e.g. Indonesian) *" required />
+          <input name="level" placeholder="Proficiency / Subtitle (optional, e.g. Native, Basic)" />
+          <input name="flag_file" type="file" accept="image/*" />
+          <input name="flag_url" list="flag-presets" placeholder="Or Flag Path / URL (e.g. assets/images/flags/id.png)" />
+          <datalist id="flag-presets">
+            <option value="assets/images/flags/id.png">Indonesia</option>
+            <option value="assets/images/flags/cn.png">China</option>
+            <option value="assets/images/flags/gb.png">United Kingdom</option>
+          </datalist>
+          <div style="display:flex;gap:0.5rem;">
+            <button type="submit" id="lang-submit-btn">Add Language</button>
+            <button type="button" id="lang-cancel-btn" class="secondary" style="display:none;" onclick="cancelProfileEdit('lang')">Cancel</button>
+          </div>
+        </form>
+        <div id="langs-list" class="list"></div>
+      </div>
+
+      <div class="sub-section">
+        <h3>Tools &amp; Software</h3>
+        <form id="tool-form">
+          <input name="name" placeholder="Tool / Software Name (e.g. Figma) *" required />
+          <input name="icon_file" type="file" accept="image/*" />
+          <input name="icon_url" placeholder="Or Icon Path / URL (e.g. assets/images/softwares/illustrator.png)" />
+          <div style="display:flex;gap:0.5rem;">
+            <button type="submit" id="tool-submit-btn">Add Tool</button>
+            <button type="button" id="tool-cancel-btn" class="secondary" style="display:none;" onclick="cancelProfileEdit('tool')">Cancel</button>
+          </div>
+        </form>
+        <div id="tools-list" class="list"></div>
+      </div>
     </div>
   </div>
 
@@ -289,9 +351,243 @@
       }
     });
 
+    const DEFAULT_PROFILE_IMG = 'assets/images/profile-kevin.jpg';
+    const DEFAULT_LANGUAGES = [
+      { name: 'Indonesian', level: 'Native', flag: 'assets/images/flags/id.png' },
+      { name: 'Mandarin', level: 'Basic', flag: 'assets/images/flags/cn.png' },
+      { name: 'English', level: '', flag: 'assets/images/flags/gb.png' }
+    ];
+    const DEFAULT_TOOLS = [
+      { name: 'Adobe Illustrator', icon: 'assets/images/softwares/illustrator.png' },
+      { name: 'Adobe Photoshop', icon: 'assets/images/softwares/photoshop.png' },
+      { name: 'Canva Pro', icon: 'assets/images/softwares/canva.png' },
+      { name: 'Adobe Premiere Pro', icon: 'assets/images/softwares/premiere.png' },
+      { name: 'Adobe InDesign', icon: 'assets/images/softwares/indesign.png' },
+      { name: 'Adobe Lightroom', icon: 'assets/images/softwares/lightroom.png' },
+      { name: 'Capcut', icon: 'assets/images/softwares/capcut.png' }
+    ];
+
+    let profileState = {
+      profile_img: null,
+      languages: [...DEFAULT_LANGUAGES],
+      tools: [...DEFAULT_TOOLS]
+    };
+    let editingLangIdx = null;
+    let editingToolIdx = null;
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderProfileAdmin() {
+      const pic = profileState.profile_img || DEFAULT_PROFILE_IMG;
+      document.getElementById('profile-pic-preview').src = pic;
+      document.getElementById('profile-pic-path').textContent = profileState.profile_img || `Default: ${DEFAULT_PROFILE_IMG}`;
+
+      const langsBox = document.getElementById('langs-list');
+      langsBox.innerHTML = profileState.languages.map((lang, idx) => `
+        <div class="item">
+          <div class="item-left">
+            ${lang.flag ? `<img class="flag-thumb" src="${escapeHtml(lang.flag)}" alt="" />` : ''}
+            <div>
+              <strong>${escapeHtml(lang.name)}</strong>
+              <small>${lang.level ? escapeHtml(lang.level) : 'No proficiency label'}</small>
+            </div>
+          </div>
+          <div style="display:flex;gap:0.5rem;">
+            <button type="button" style="padding:0.35rem 0.75rem;font-size:0.85rem;" onclick="startProfileEdit('lang', ${idx})">Edit</button>
+            <button type="button" class="danger" onclick="deleteProfileItem('lang', ${idx})">Delete</button>
+          </div>
+        </div>
+      `).join('');
+
+      const toolsBox = document.getElementById('tools-list');
+      toolsBox.innerHTML = profileState.tools.map((tool, idx) => `
+        <div class="item">
+          <div class="item-left">
+            ${tool.icon ? `<img class="thumb" style="width:36px;height:36px;" src="${escapeHtml(tool.icon)}" alt="" />` : ''}
+            <div>
+              <strong>${escapeHtml(tool.name)}</strong>
+              <small>${escapeHtml(tool.icon || 'No icon')}</small>
+            </div>
+          </div>
+          <div style="display:flex;gap:0.5rem;">
+            <button type="button" style="padding:0.35rem 0.75rem;font-size:0.85rem;" onclick="startProfileEdit('tool', ${idx})">Edit</button>
+            <button type="button" class="danger" onclick="deleteProfileItem('tool', ${idx})">Delete</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function loadProfileSettings() {
+      try {
+        const res = await fetch('/api/profile');
+        if (!res.ok) return;
+        const data = await res.json();
+        profileState = {
+          profile_img: data.profile_img || null,
+          languages: Array.isArray(data.languages) ? data.languages : [...DEFAULT_LANGUAGES],
+          tools: Array.isArray(data.tools) ? data.tools : [...DEFAULT_TOOLS]
+        };
+        renderProfileAdmin();
+      } catch (err) {
+        console.warn('Failed to load profile settings:', err);
+      }
+    }
+
+    async function saveProfilePatch(patch, successMsg) {
+      const res = await fetch('/api/profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-admin-secret': secretInput.value },
+        body: JSON.stringify(patch)
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to save profile settings');
+      profileState = {
+        profile_img: data.profile_img || null,
+        languages: Array.isArray(data.languages) ? data.languages : [...DEFAULT_LANGUAGES],
+        tools: Array.isArray(data.tools) ? data.tools : [...DEFAULT_TOOLS]
+      };
+      renderProfileAdmin();
+      setStatus(successMsg);
+    }
+
+    function startProfileEdit(type, idx) {
+      if (type === 'lang') {
+        const item = profileState.languages[idx];
+        if (!item) return;
+        editingLangIdx = idx;
+        const form = document.getElementById('lang-form');
+        form.name.value = item.name || '';
+        form.level.value = item.level || '';
+        form.flag_url.value = item.flag || '';
+        document.getElementById('lang-submit-btn').textContent = 'Save Language';
+        document.getElementById('lang-cancel-btn').style.display = 'inline-block';
+        form.scrollIntoView({ behavior: 'smooth' });
+      } else {
+        const item = profileState.tools[idx];
+        if (!item) return;
+        editingToolIdx = idx;
+        const form = document.getElementById('tool-form');
+        form.name.value = item.name || '';
+        form.icon_url.value = item.icon || '';
+        document.getElementById('tool-submit-btn').textContent = 'Save Tool';
+        document.getElementById('tool-cancel-btn').style.display = 'inline-block';
+        form.scrollIntoView({ behavior: 'smooth' });
+      }
+    }
+
+    function cancelProfileEdit(type) {
+      if (type === 'lang') {
+        editingLangIdx = null;
+        document.getElementById('lang-form').reset();
+        document.getElementById('lang-submit-btn').textContent = 'Add Language';
+        document.getElementById('lang-cancel-btn').style.display = 'none';
+      } else {
+        editingToolIdx = null;
+        document.getElementById('tool-form').reset();
+        document.getElementById('tool-submit-btn').textContent = 'Add Tool';
+        document.getElementById('tool-cancel-btn').style.display = 'none';
+      }
+    }
+
+    async function deleteProfileItem(type, idx) {
+      try {
+        setStatus('Saving...');
+        if (type === 'lang') {
+          const next = profileState.languages.filter((_, i) => i !== idx);
+          await saveProfilePatch({ languages: next }, 'Language removed!');
+        } else {
+          const next = profileState.tools.filter((_, i) => i !== idx);
+          await saveProfilePatch({ tools: next }, 'Tool removed!');
+        }
+      } catch (err) {
+        setStatus(err.message, true);
+      }
+    }
+
+    document.getElementById('profile-pic-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      try {
+        setStatus('Uploading...');
+        const uploaded = await uploadImage(fd.get('img_file'));
+        const urlVal = (fd.get('img_url') || '').trim();
+        const nextImg = uploaded || urlVal;
+        if (!nextImg) return setStatus('Please select a file or enter an image URL.', true);
+        await saveProfilePatch({ profile_img: nextImg }, 'Profile picture updated!');
+        e.target.reset();
+      } catch (err) {
+        setStatus(err.message, true);
+      }
+    });
+
+    document.getElementById('reset-profile-pic-btn').addEventListener('click', async () => {
+      try {
+        setStatus('Resetting...');
+        await saveProfilePatch({ profile_img: null }, 'Profile picture reset to default!');
+      } catch (err) {
+        setStatus(err.message, true);
+      }
+    });
+
+    document.getElementById('lang-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      try {
+        setStatus('Saving...');
+        const uploadedFlag = await uploadImage(fd.get('flag_file'));
+        const flagUrl = uploadedFlag || (fd.get('flag_url') || '').trim();
+        const entry = {
+          name: (fd.get('name') || '').trim(),
+          level: (fd.get('level') || '').trim(),
+          flag: flagUrl
+        };
+        const next = [...profileState.languages];
+        if (editingLangIdx !== null) {
+          next[editingLangIdx] = entry;
+        } else {
+          next.push(entry);
+        }
+        await saveProfilePatch({ languages: next }, editingLangIdx !== null ? 'Language updated!' : 'Language added!');
+        cancelProfileEdit('lang');
+      } catch (err) {
+        setStatus(err.message, true);
+      }
+    });
+
+    document.getElementById('tool-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      try {
+        setStatus('Saving...');
+        const uploadedIcon = await uploadImage(fd.get('icon_file'));
+        const iconUrl = uploadedIcon || (fd.get('icon_url') || '').trim();
+        const entry = {
+          name: (fd.get('name') || '').trim(),
+          icon: iconUrl
+        };
+        const next = [...profileState.tools];
+        if (editingToolIdx !== null) {
+          next[editingToolIdx] = entry;
+        } else {
+          next.push(entry);
+        }
+        await saveProfilePatch({ tools: next }, editingToolIdx !== null ? 'Tool updated!' : 'Tool added!');
+        cancelProfileEdit('tool');
+      } catch (err) {
+        setStatus(err.message, true);
+      }
+    });
+
     function refreshAll() {
       loadItems('/api/projects', 'projects-list', 'projects', p => `${p.cat_label || p.cat} • ${(p.desc || '').slice(0, 60)}`);
       loadItems('/api/certificates', 'certs-list', 'certs', c => `${c.issuer}${c.date ? ' • ' + c.date : ''}`);
+      loadProfileSettings();
     }
 
     refreshAll();

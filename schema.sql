@@ -28,11 +28,21 @@ insert into storage.buckets (id, name, public)
 values ('portfolio-images', 'portfolio-images', true)
 on conflict (id) do nothing;
 
--- 3. Enable Row Level Security (RLS)
+-- 4. Profile settings table (singleton id = 1 for Profile Archive)
+create table if not exists public.profile_settings (
+  id bigint primary key default 1,
+  profile_img text,
+  languages jsonb,
+  tools jsonb,
+  updated_at timestamptz default now() not null
+);
+
+-- 5. Enable Row Level Security (RLS)
 alter table public.projects enable row level security;
 alter table public.certificates enable row level security;
+alter table public.profile_settings enable row level security;
 
--- 4. Allow public read-only access (visitors can view projects & certificates)
+-- 6. Allow public read-only access (visitors can view projects, certificates, & profile)
 create policy "Public read access for projects"
   on public.projects
   for select
@@ -41,6 +51,12 @@ create policy "Public read access for projects"
 
 create policy "Public read access for certificates"
   on public.certificates
+  for select
+  to anon, authenticated
+  using (true);
+
+create policy "Public read access for profile_settings"
+  on public.profile_settings
   for select
   to anon, authenticated
   using (true);

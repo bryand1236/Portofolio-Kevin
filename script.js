@@ -1679,12 +1679,129 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // ── Load dynamic projects & certificates from Supabase API ─────────────
+  // ── Profile Archive Defaults & Renderer ────────────────────────────────
+  const DEFAULT_PROFILE_IMG = 'assets/images/profile-kevin.jpg';
+  const DEFAULT_LANGUAGES = [
+    { name: 'Indonesian', level: 'Native', flag: 'assets/images/flags/id.png' },
+    { name: 'Mandarin', level: 'Basic', flag: 'assets/images/flags/cn.png' },
+    { name: 'English', level: '', flag: 'assets/images/flags/gb.png' }
+  ];
+  const DEFAULT_TOOLS = [
+    { name: 'Adobe Illustrator', icon: 'assets/images/softwares/illustrator.png' },
+    { name: 'Adobe Photoshop', icon: 'assets/images/softwares/photoshop.png' },
+    { name: 'Canva Pro', icon: 'assets/images/softwares/canva.png' },
+    { name: 'Adobe Premiere Pro', icon: 'assets/images/softwares/premiere.png' },
+    { name: 'Adobe InDesign', icon: 'assets/images/softwares/indesign.png' },
+    { name: 'Adobe Lightroom', icon: 'assets/images/softwares/lightroom.png' },
+    { name: 'Capcut', icon: 'assets/images/softwares/capcut.png' }
+  ];
+
+  let currentProfileState = {
+    profile_img: null,
+    languages: [...DEFAULT_LANGUAGES],
+    tools: [...DEFAULT_TOOLS]
+  };
+
+  function applyProfileSettings(data) {
+    if (!data || typeof data !== 'object') return;
+    currentProfileState = {
+      profile_img: data.profile_img || null,
+      languages: Array.isArray(data.languages) ? data.languages : [...DEFAULT_LANGUAGES],
+      tools: Array.isArray(data.tools) ? data.tools : [...DEFAULT_TOOLS]
+    };
+
+    const portraitImg = document.getElementById('profile-portrait-img') || document.querySelector('.photo-portrait-card .portrait-img');
+    if (portraitImg) {
+      portraitImg.src = currentProfileState.profile_img || DEFAULT_PROFILE_IMG;
+    }
+
+    if (Array.isArray(data.languages)) {
+      const langContainer = document.getElementById('profile-lang-badges') || document.querySelector('.lang-badges');
+      if (langContainer) {
+        langContainer.innerHTML = '';
+        data.languages.forEach((lang) => {
+          const chip = document.createElement('span');
+          chip.className = 'lang-chip';
+          if (lang.flag) {
+            const img = document.createElement('img');
+            img.src = lang.flag;
+            img.alt = lang.name || '';
+            img.className = 'flag-icon';
+            img.width = 40;
+            img.height = 27;
+            img.loading = 'lazy';
+            img.decoding = 'async';
+            chip.appendChild(img);
+          }
+          const textSpan = document.createElement('span');
+          textSpan.className = 'lang-text';
+          textSpan.appendChild(document.createTextNode(lang.name || ''));
+          if (lang.level) {
+            textSpan.appendChild(document.createTextNode(' '));
+            const subSpan = document.createElement('span');
+            subSpan.className = 'lang-sub';
+            subSpan.textContent = `(${lang.level})`;
+            textSpan.appendChild(subSpan);
+          }
+          chip.appendChild(textSpan);
+          langContainer.appendChild(chip);
+        });
+      }
+    }
+
+    if (Array.isArray(data.tools)) {
+      const toolsContainer = document.getElementById('profile-software-grid') || document.querySelector('.software-tools-grid');
+      if (toolsContainer) {
+        toolsContainer.innerHTML = '';
+        data.tools.forEach((tool) => {
+          const card = document.createElement('div');
+          card.className = 'software-card';
+
+          const frame = document.createElement('div');
+          frame.className = 'software-icon-frame';
+          if (tool.icon) {
+            const img = document.createElement('img');
+            img.src = tool.icon;
+            img.alt = tool.name || '';
+            img.width = 512;
+            img.height = 512;
+            img.loading = 'lazy';
+            img.decoding = 'async';
+            frame.appendChild(img);
+          }
+          card.appendChild(frame);
+
+          const meta = document.createElement('div');
+          meta.className = 'software-meta';
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'software-name';
+          nameSpan.textContent = tool.name || '';
+          meta.appendChild(nameSpan);
+          card.appendChild(meta);
+
+          toolsContainer.appendChild(card);
+        });
+      }
+    }
+  }
+
+  // ── Load dynamic projects, certificates & profile from Supabase API ────
   (async function loadDynamicPortfolio() {
-    const [projSettled, certSettled] = await Promise.allSettled([
+    const [projSettled, certSettled, profSettled] = await Promise.allSettled([
       fetch('/api/projects'),
-      fetch('/api/certificates')
+      fetch('/api/certificates'),
+      fetch('/api/profile')
     ]);
+
+    try {
+      const profRes = profSettled.status === 'fulfilled' ? profSettled.value : null;
+      if (profRes && profRes.ok) {
+        const dbProfile = await profRes.json();
+        applyProfileSettings(dbProfile);
+      }
+    } catch (e) {
+      console.warn('Could not load dynamic profile:', e);
+    }
 
     try {
       const projRes = projSettled.status === 'fulfilled' ? projSettled.value : null;
@@ -1866,12 +1983,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const inlineProjForm = document.getElementById('inline-project-form');
     const inlineCertForm = document.getElementById('inline-cert-form');
     const inlineManagePanel = document.getElementById('inline-manage-panel');
+    const inlineProfilePanel = document.getElementById('inline-profile-panel');
     const openProjBtn = document.getElementById('open-add-project-modal');
     const openCertBtn = document.getElementById('open-add-cert-modal');
     const openManageBtn = document.getElementById('open-manage-modal');
     const openManageCertsBtn = document.getElementById('open-manage-certs-modal');
+    const openProfileAdminBtn = document.getElementById('open-profile-admin-modal');
     let inlineEditProjectId = null;
     let inlineEditCertId = null;
+    let inlineEditLangIdx = null;
+    let inlineEditToolIdx = null;
 
     function openItemModal(type) {
       if (!itemModal) return;
@@ -1879,6 +2000,7 @@ document.addEventListener('DOMContentLoaded', () => {
       inlineProjForm.style.display = type === 'project' ? 'grid' : 'none';
       inlineCertForm.style.display = type === 'cert' ? 'grid' : 'none';
       if (inlineManagePanel) inlineManagePanel.style.display = type === 'manage' ? 'grid' : 'none';
+      if (inlineProfilePanel) inlineProfilePanel.style.display = type === 'profile' ? 'grid' : 'none';
       if (type === 'project') {
         if (!inlineEditProjectId) inlineProjForm.reset();
         inlineProjForm.querySelector('button[type="submit"]').textContent = inlineEditProjectId ? 'Save Changes' : 'Add Project';
@@ -1887,6 +2009,9 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!inlineEditCertId) inlineCertForm.reset();
         inlineCertForm.querySelector('button[type="submit"]').textContent = inlineEditCertId ? 'Save Changes' : 'Add Certificate';
         itemModalTitle.textContent = inlineEditCertId ? 'Edit Certificate' : 'Add Certificate';
+      } else if (type === 'profile') {
+        itemModalTitle.textContent = 'Edit Profile Archive';
+        renderInlineProfilePanel();
       } else {
         itemModalTitle.textContent = 'Manage Projects & Certificates';
         loadManageLists();
@@ -1966,6 +2091,239 @@ document.addEventListener('DOMContentLoaded', () => {
     if (openCertBtn) openCertBtn.addEventListener('click', (e) => { e.stopPropagation(); inlineEditCertId = null; openItemModal('cert'); });
     if (openManageBtn) openManageBtn.addEventListener('click', (e) => { e.stopPropagation(); openItemModal('manage'); });
     if (openManageCertsBtn) openManageCertsBtn.addEventListener('click', (e) => { e.stopPropagation(); openItemModal('manage'); });
+    if (openProfileAdminBtn) openProfileAdminBtn.addEventListener('click', (e) => { e.stopPropagation(); openItemModal('profile'); });
+
+    function renderInlineProfilePanel() {
+      const picPreview = document.getElementById('inline-profile-pic-preview');
+      const picLabel = document.getElementById('inline-profile-pic-label');
+      const langBox = document.getElementById('inline-manage-langs');
+      const toolBox = document.getElementById('inline-manage-tools');
+      if (picPreview) picPreview.src = currentProfileState.profile_img || DEFAULT_PROFILE_IMG;
+      if (picLabel) picLabel.textContent = currentProfileState.profile_img || `Default (${DEFAULT_PROFILE_IMG})`;
+
+      const makeRow = (label, imgSrc, onEdit, onDelete) => {
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:0.5rem;padding:0.45rem 0.55rem;border:1px solid #334155;border-radius:6px;background:#0f172a;';
+        const left = document.createElement('div');
+        left.style.cssText = 'display:flex;align-items:center;gap:0.5rem;min-width:0;';
+        if (imgSrc) {
+          const img = document.createElement('img');
+          img.src = imgSrc;
+          img.alt = '';
+          img.style.cssText = 'width:24px;height:24px;object-fit:cover;border-radius:4px;flex-shrink:0;';
+          left.appendChild(img);
+        }
+        const span = document.createElement('span');
+        span.style.cssText = 'font-size:0.82rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+        span.textContent = label;
+        left.appendChild(span);
+
+        const btns = document.createElement('div');
+        btns.style.cssText = 'display:flex;gap:0.35rem;flex-shrink:0;';
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.textContent = 'Edit';
+        editBtn.style.cssText = 'padding:0.2rem 0.5rem;font-size:0.72rem;border:none;border-radius:4px;background:#38bdf8;color:#0f172a;font-weight:600;cursor:pointer;';
+        editBtn.addEventListener('click', onEdit);
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.textContent = 'Delete';
+        delBtn.style.cssText = 'padding:0.2rem 0.5rem;font-size:0.72rem;border:none;border-radius:4px;background:#ef4444;color:#fff;font-weight:600;cursor:pointer;';
+        delBtn.addEventListener('click', onDelete);
+
+        btns.appendChild(editBtn);
+        btns.appendChild(delBtn);
+        row.appendChild(left);
+        row.appendChild(btns);
+        return row;
+      };
+
+      if (langBox) {
+        langBox.innerHTML = '';
+        currentProfileState.languages.forEach((lang, idx) => {
+          const label = lang.level ? `${lang.name} (${lang.level})` : lang.name;
+          langBox.appendChild(makeRow(
+            label,
+            lang.flag,
+            () => {
+              inlineEditLangIdx = idx;
+              const form = document.getElementById('inline-lang-form');
+              form.name.value = lang.name || '';
+              form.level.value = lang.level || '';
+              form.flag_url.value = lang.flag || '';
+              document.getElementById('inline-lang-submit-btn').textContent = 'Save Language';
+              document.getElementById('inline-lang-cancel-btn').style.display = 'inline-block';
+            },
+            async () => {
+              const next = currentProfileState.languages.filter((_, i) => i !== idx);
+              await patchInlineProfile({ languages: next }, 'Language removed!');
+            }
+          ));
+        });
+      }
+
+      if (toolBox) {
+        toolBox.innerHTML = '';
+        currentProfileState.tools.forEach((tool, idx) => {
+          toolBox.appendChild(makeRow(
+            tool.name,
+            tool.icon,
+            () => {
+              inlineEditToolIdx = idx;
+              const form = document.getElementById('inline-tool-form');
+              form.name.value = tool.name || '';
+              form.icon_url.value = tool.icon || '';
+              document.getElementById('inline-tool-submit-btn').textContent = 'Save Tool';
+              document.getElementById('inline-tool-cancel-btn').style.display = 'inline-block';
+            },
+            async () => {
+              const next = currentProfileState.tools.filter((_, i) => i !== idx);
+              await patchInlineProfile({ tools: next }, 'Tool removed!');
+            }
+          ));
+        });
+      }
+    }
+
+    async function patchInlineProfile(patch, successMsg) {
+      const secret = sessionStorage.getItem('admin_secret') || '';
+      try {
+        inlineStatus.style.color = '#38bdf8';
+        inlineStatus.textContent = 'Saving...';
+        const res = await fetch('/api/profile', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', 'x-admin-secret': secret },
+          body: JSON.stringify(patch)
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Failed to save profile settings');
+        applyProfileSettings(data);
+        renderInlineProfilePanel();
+        inlineStatus.style.color = '#38bdf8';
+        inlineStatus.textContent = successMsg;
+      } catch (err) {
+        inlineStatus.style.color = '#ef4444';
+        inlineStatus.textContent = err.message;
+      }
+    }
+
+    const inlinePicForm = document.getElementById('inline-profile-pic-form');
+    const inlinePicReset = document.getElementById('inline-profile-pic-reset');
+    const inlineLangForm = document.getElementById('inline-lang-form');
+    const inlineLangCancel = document.getElementById('inline-lang-cancel-btn');
+    const inlineToolForm = document.getElementById('inline-tool-form');
+    const inlineToolCancel = document.getElementById('inline-tool-cancel-btn');
+
+    if (inlinePicForm) {
+      inlinePicForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const secret = sessionStorage.getItem('admin_secret') || '';
+        const fd = new FormData(e.target);
+        try {
+          inlineStatus.style.color = '#38bdf8';
+          inlineStatus.textContent = 'Uploading...';
+          const uploaded = await uploadInlineImage(fd.get('img_file'), secret);
+          const urlVal = (fd.get('img_url') || '').trim();
+          const nextImg = uploaded || urlVal;
+          if (!nextImg) throw new Error('Please choose an image or enter a URL.');
+          await patchInlineProfile({ profile_img: nextImg }, 'Profile picture updated!');
+          e.target.reset();
+        } catch (err) {
+          inlineStatus.style.color = '#ef4444';
+          inlineStatus.textContent = err.message;
+        }
+      });
+    }
+
+    if (inlinePicReset) {
+      inlinePicReset.addEventListener('click', () => {
+        patchInlineProfile({ profile_img: null }, 'Profile picture reset to default!');
+      });
+    }
+
+    if (inlineLangCancel) {
+      inlineLangCancel.addEventListener('click', () => {
+        inlineEditLangIdx = null;
+        if (inlineLangForm) inlineLangForm.reset();
+        document.getElementById('inline-lang-submit-btn').textContent = 'Add Language';
+        inlineLangCancel.style.display = 'none';
+      });
+    }
+
+    if (inlineLangForm) {
+      inlineLangForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const secret = sessionStorage.getItem('admin_secret') || '';
+        const fd = new FormData(e.target);
+        try {
+          inlineStatus.style.color = '#38bdf8';
+          inlineStatus.textContent = 'Saving...';
+          const uploadedFlag = await uploadInlineImage(fd.get('flag_file'), secret);
+          const flagUrl = uploadedFlag || (fd.get('flag_url') || '').trim();
+          const entry = {
+            name: (fd.get('name') || '').trim(),
+            level: (fd.get('level') || '').trim(),
+            flag: flagUrl
+          };
+          const next = [...currentProfileState.languages];
+          if (inlineEditLangIdx !== null) {
+            next[inlineEditLangIdx] = entry;
+          } else {
+            next.push(entry);
+          }
+          await patchInlineProfile({ languages: next }, inlineEditLangIdx !== null ? 'Language updated!' : 'Language added!');
+          inlineEditLangIdx = null;
+          e.target.reset();
+          document.getElementById('inline-lang-submit-btn').textContent = 'Add Language';
+          if (inlineLangCancel) inlineLangCancel.style.display = 'none';
+        } catch (err) {
+          inlineStatus.style.color = '#ef4444';
+          inlineStatus.textContent = err.message;
+        }
+      });
+    }
+
+    if (inlineToolCancel) {
+      inlineToolCancel.addEventListener('click', () => {
+        inlineEditToolIdx = null;
+        if (inlineToolForm) inlineToolForm.reset();
+        document.getElementById('inline-tool-submit-btn').textContent = 'Add Tool';
+        inlineToolCancel.style.display = 'none';
+      });
+    }
+
+    if (inlineToolForm) {
+      inlineToolForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const secret = sessionStorage.getItem('admin_secret') || '';
+        const fd = new FormData(e.target);
+        try {
+          inlineStatus.style.color = '#38bdf8';
+          inlineStatus.textContent = 'Saving...';
+          const uploadedIcon = await uploadInlineImage(fd.get('icon_file'), secret);
+          const iconUrl = uploadedIcon || (fd.get('icon_url') || '').trim();
+          const entry = {
+            name: (fd.get('name') || '').trim(),
+            icon: iconUrl
+          };
+          const next = [...currentProfileState.tools];
+          if (inlineEditToolIdx !== null) {
+            next[inlineEditToolIdx] = entry;
+          } else {
+            next.push(entry);
+          }
+          await patchInlineProfile({ tools: next }, inlineEditToolIdx !== null ? 'Tool updated!' : 'Tool added!');
+          inlineEditToolIdx = null;
+          e.target.reset();
+          document.getElementById('inline-tool-submit-btn').textContent = 'Add Tool';
+          if (inlineToolCancel) inlineToolCancel.style.display = 'none';
+        } catch (err) {
+          inlineStatus.style.color = '#ef4444';
+          inlineStatus.textContent = err.message;
+        }
+      });
+    }
     if (itemModalClose) itemModalClose.addEventListener('click', () => { itemModal.style.display = 'none'; });
     if (itemModal) {
       itemModal.addEventListener('click', (e) => {
