@@ -536,6 +536,150 @@ document.addEventListener('DOMContentLoaded', () => {
     let hasSnappedToAbout = false;
     let isAutoSnapping = false;
     let snapAnimId = null;
+    let hasPlayedHandwritingAudio = false;
+    let handwritingAudioCtx = null;
+    let handwritingMasterGain = null;
+    let handwritingNoiseBuffer = null;
+    let handwritingStopTimer = null;
+
+    function getHandwritingAudioContext() {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return null;
+      if (!handwritingAudioCtx) {
+        handwritingAudioCtx = new AudioCtx();
+      }
+      return handwritingAudioCtx;
+    }
+
+    function unlockHandwritingAudio() {
+      const ctx = getHandwritingAudioContext();
+      if (ctx && ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+    }
+
+    ['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach((evt) => {
+      window.addEventListener(evt, unlockHandwritingAudio, { once: true, passive: true });
+    });
+
+    function createNoiseBuffer(ctx) {
+      if (handwritingNoiseBuffer) return handwritingNoiseBuffer;
+      const sampleRate = ctx.sampleRate;
+      const length = Math.floor(sampleRate * 1.5);
+      const buffer = ctx.createBuffer(1, length, sampleRate);
+      const data = buffer.getChannelData(0);
+      let b0 = 0, b1 = 0, b2 = 0;
+      for (let i = 0; i < length; i++) {
+        const white = Math.random() * 2 - 1;
+        b0 = 0.99765 * b0 + white * 0.0990460;
+        b1 = 0.96300 * b1 + white * 0.2965164;
+        b2 = 0.57000 * b2 + white * 1.0526913;
+        data[i] = (b0 + b1 + b2 + white * 0.1848) * 0.15;
+      }
+      handwritingNoiseBuffer = buffer;
+      return buffer;
+    }
+
+    function schedulePenStroke(ctx, masterGain, buffer, startTime, duration, freq, gainPeak) {
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.loop = true;
+
+      const bandpass = ctx.createBiquadFilter();
+      bandpass.type = 'bandpass';
+      bandpass.frequency.setValueAtTime(freq, startTime);
+      bandpass.frequency.linearRampToValueAtTime(freq * (0.88 + Math.random() * 0.28), startTime + duration);
+      bandpass.Q.value = 2.4;
+
+      const highpass = ctx.createBiquadFilter();
+      highpass.type = 'highpass';
+      highpass.frequency.value = 650;
+
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, startTime);
+      env.gain.exponentialRampToValueAtTime(gainPeak, startTime + Math.min(0.015, duration * 0.25));
+      env.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+      src.connect(highpass);
+      highpass.connect(bandpass);
+      bandpass.connect(env);
+      env.connect(masterGain);
+
+      const offset = Math.random() * Math.max(0.1, buffer.duration - duration - 0.05);
+      src.start(startTime, offset, duration + 0.01);
+      src.stop(startTime + duration + 0.015);
+    }
+
+    function stopHandwritingSound() {
+      if (handwritingStopTimer) {
+        clearTimeout(handwritingStopTimer);
+        handwritingStopTimer = null;
+      }
+      if (handwritingMasterGain && handwritingAudioCtx) {
+        try {
+          const now = handwritingAudioCtx.currentTime;
+          handwritingMasterGain.gain.cancelScheduledValues(now);
+          handwritingMasterGain.gain.setValueAtTime(handwritingMasterGain.gain.value, now);
+          handwritingMasterGain.gain.linearRampToValueAtTime(0.0001, now + 0.08);
+        } catch (e) {}
+      }
+    }
+
+    function playHandwritingSound() {
+      if (hasPlayedHandwritingAudio) return;
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const ctx = getHandwritingAudioContext();
+      if (!ctx) return;
+
+      const startScheduling = () => {
+        if (hasPlayedHandwritingAudio || hasTriggered || aboutSection.classList.contains('open')) return;
+        if (ctx.state !== 'running') return;
+        hasPlayedHandwritingAudio = true;
+        const buffer = createNoiseBuffer(ctx);
+        handwritingMasterGain = ctx.createGain();
+        handwritingMasterGain.gain.value = 0.85;
+        handwritingMasterGain.connect(ctx.destination);
+
+        const baseTime = ctx.currentTime + 0.02;
+        const lines = [
+          { delay: 0.2, dur: 0.9, energy: 0.055 },
+          { delay: 0.85, dur: 1.45, energy: 0.085 },
+          { delay: 1.95, dur: 1.15, energy: 0.06 },
+          { delay: 2.75, dur: 0.9, energy: 0.055 },
+          { delay: 3.4, dur: 1.35, energy: 0.085 },
+          { delay: 4.4, dur: 1.15, energy: 0.06 }
+        ];
+
+        lines.forEach((line) => {
+          let cursor = line.delay;
+          const end = line.delay + line.dur - 0.08;
+          while (cursor < end) {
+            const strokeDur = 0.045 + Math.random() * 0.05;
+            const freq = 2000 + Math.random() * 1400;
+            const peak = line.energy * (0.7 + Math.random() * 0.5);
+            schedulePenStroke(ctx, handwritingMasterGain, buffer, baseTime + cursor, strokeDur, freq, peak);
+            cursor += strokeDur + 0.025 + Math.random() * 0.045;
+          }
+        });
+
+        handwritingStopTimer = setTimeout(() => {
+          stopHandwritingSound();
+        }, 5800);
+      };
+
+      if (ctx.state === 'suspended') {
+        ctx.resume().then(startScheduling).catch(() => {});
+      } else {
+        startScheduling();
+      }
+    }
+
+    function revealPaperText() {
+      if (!aboutSection.classList.contains('paper-text-revealed')) {
+        aboutSection.classList.add('paper-text-revealed');
+        playHandwritingSound();
+      }
+    }
 
     function smoothSnapTo(targetY, duration = 1400) {
       if (snapAnimId) cancelAnimationFrame(snapAnimId);
@@ -577,7 +721,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const paperTextObserver = new IntersectionObserver((entries, obs) => {
         entries.forEach((entry) => {
           if (entry.isIntersecting) {
-            aboutSection.classList.add('paper-text-revealed');
+            revealPaperText();
             obs.unobserve(entry.target);
           }
         });
@@ -617,6 +761,7 @@ document.addEventListener('DOMContentLoaded', () => {
       hasTriggered = true;
       isPointerActive = false;
       isAutoSnapping = false;
+      stopHandwritingSound();
       if (snapAnimId) {
         cancelAnimationFrame(snapAnimId);
         snapAnimId = null;
@@ -672,7 +817,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!isPointerActive && !hasSnappedToAbout && scrollingDown && rect.top < window.innerHeight * 0.7 && rect.top > 12) {
         hasSnappedToAbout = true;
         isAutoSnapping = true;
-        aboutSection.classList.add('paper-text-revealed');
+        revealPaperText();
         smoothSnapTo(currentScrollY + rect.top, 1400);
         return;
       }
