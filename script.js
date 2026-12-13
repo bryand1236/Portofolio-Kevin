@@ -471,7 +471,11 @@ document.addEventListener('DOMContentLoaded', () => {
     link.addEventListener('click', (e) => {
       const targetId = link.getAttribute('href');
       if (targetId && targetId.startsWith('#')) {
-        const targetEl = document.querySelector(targetId);
+        const isLockedSection = document.body.classList.contains('page-locked-below-about') &&
+          (targetId === '#works' || targetId === '#achievement' || targetId === '#contact');
+        const targetEl = isLockedSection
+          ? document.getElementById('about')
+          : document.querySelector(targetId);
         if (targetEl) {
           e.preventDefault();
           e.stopPropagation();
@@ -523,6 +527,18 @@ document.addEventListener('DOMContentLoaded', () => {
     let isPointerActive = false;
     let tearProgress = 0;
     let didDrag = false;
+    let lastScrollY = window.scrollY;
+    let hasSnappedToAbout = false;
+    let isAutoSnapping = false;
+    let snapAnimId = null;
+    let snapSettleTimer = null;
+    let isGateLocked = false;
+    let lockedScrollY = 0;
+    let targetGateTearProgress = 0;
+    let tearAnimId = null;
+    let gateTouchStartY = null;
+    let isHandwritingBusy = false;
+    let handwritingLockTimer = null;
     const handwritingAudio = document.getElementById('handwriting-audio');
     if (handwritingAudio) handwritingAudio.volume = 0.78;
 
@@ -687,7 +703,52 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!aboutSection.classList.contains('paper-text-revealed')) {
         aboutSection.classList.add('paper-text-revealed');
         playHandwritingSound();
+
+        const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (!prefersReduced) {
+          isHandwritingBusy = true;
+          if (handwritingLockTimer) clearTimeout(handwritingLockTimer);
+          handwritingLockTimer = setTimeout(() => {
+            isHandwritingBusy = false;
+            handwritingLockTimer = null;
+          }, 5450);
+        }
       }
+    }
+
+    function smoothSnapTo(targetY, duration = 1400, onComplete) {
+      if (snapAnimId) cancelAnimationFrame(snapAnimId);
+      const startY = window.scrollY;
+      const distance = targetY - startY;
+      const startTime = performance.now();
+
+      function easeInOutCubic(t) {
+        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      }
+
+      function step(now) {
+        if (!isAutoSnapping) {
+          snapAnimId = null;
+          return;
+        }
+        const elapsed = now - startTime;
+        const t = Math.min(1, elapsed / duration);
+        window.scrollTo({
+          top: startY + distance * easeInOutCubic(t),
+          behavior: 'instant'
+        });
+        lastScrollY = window.scrollY;
+
+        if (t < 1) {
+          snapAnimId = requestAnimationFrame(step);
+        } else {
+          snapAnimId = null;
+          isAutoSnapping = false;
+          if (typeof onComplete === 'function') onComplete();
+        }
+      }
+
+      snapAnimId = requestAnimationFrame(step);
     }
 
     function applyTearProgress(p) {
@@ -713,6 +774,7 @@ document.addEventListener('DOMContentLoaded', () => {
         tearGrip.style.opacity = '';
       }
       tearProgress = 0;
+      targetGateTearProgress = 0;
       hasPlayedTearAudio = false;
     }
 
@@ -720,9 +782,26 @@ document.addEventListener('DOMContentLoaded', () => {
       if (hasTriggered || aboutSection.classList.contains('open')) return;
       hasTriggered = true;
       isPointerActive = false;
+      isAutoSnapping = false;
+      isGateLocked = false;
+      isHandwritingBusy = false;
+      if (handwritingLockTimer) {
+        clearTimeout(handwritingLockTimer);
+        handwritingLockTimer = null;
+      }
+      if (tearAnimId) {
+        cancelAnimationFrame(tearAnimId);
+        tearAnimId = null;
+      }
       stopHandwritingSound();
       playPaperTearSound();
+      if (snapAnimId) {
+        cancelAnimationFrame(snapAnimId);
+        snapAnimId = null;
+      }
       profilePaperCover.classList.remove('is-tearing');
+
+      const lockedTop = window.scrollY + aboutSection.getBoundingClientRect().top;
 
       if (leftHalf) leftHalf.style.transform = '';
       if (rightHalf) rightHalf.style.transform = '';
@@ -737,35 +816,211 @@ document.addEventListener('DOMContentLoaded', () => {
       aboutContent.removeAttribute('aria-hidden');
       aboutContent.inert = false;
 
+      document.body.classList.remove('page-locked-below-about');
+      if (window.scrollY > lockedTop) {
+        window.scrollTo({ top: lockedTop, behavior: 'instant' });
+      }
       window.dispatchEvent(new Event('resize'));
       updateActiveNav();
     }
 
-    function handleScrollTear() {
-      if (hasTriggered || isPointerActive || aboutSection.classList.contains('open')) return;
-      const rect = aboutSection.getBoundingClientRect();
+    function lockScrollGate() {
+      if (hasTriggered || aboutSection.classList.contains('open')) return;
+      lockedScrollY = Math.max(0, Math.round(window.scrollY + aboutSection.getBoundingClientRect().top));
+      isGateLocked = true;
+      window.scrollTo({ top: lockedScrollY, behavior: 'instant' });
+      lastScrollY = lockedScrollY;
+      revealPaperText();
+    }
 
-      if (rect.top <= window.innerHeight * 0.65 && rect.bottom >= 0) {
-        revealPaperText();
-      }
-
-      const startY = 40;
-      const tearDistance = 240;
-      if (rect.top >= startY) {
-        if (tearProgress > 0) resetTearProgress();
+    function stepGateTear() {
+      if (hasTriggered || !isGateLocked || isPointerActive) {
+        tearAnimId = null;
         return;
       }
 
-      const progress = Math.max(0, Math.min(1, (startY - rect.top) / tearDistance));
-      profilePaperCover.classList.add('is-tearing');
-      applyTearProgress(progress);
-      if (progress >= 0.12) {
-        playPaperTearSound();
+      const diff = targetGateTearProgress - tearProgress;
+      const nextProgress = Math.abs(diff) < 0.002
+        ? targetGateTearProgress
+        : tearProgress + diff * 0.14;
+
+      if (nextProgress > 0.001) {
+        profilePaperCover.classList.add('is-tearing');
+        applyTearProgress(nextProgress);
+        if (nextProgress >= 0.12) {
+          playPaperTearSound();
+        }
+        if (nextProgress >= 0.8) {
+          tearAnimId = null;
+          completePaperTear();
+          return;
+        }
+      } else {
+        resetTearProgress();
       }
-      if (progress >= 0.85) {
-        completePaperTear();
+
+      if (Math.abs(targetGateTearProgress - tearProgress) >= 0.002) {
+        tearAnimId = requestAnimationFrame(stepGateTear);
+      } else {
+        tearAnimId = null;
       }
     }
+
+    function applyGateDelta(deltaY) {
+      if (!isGateLocked || hasTriggered) return false;
+      if (deltaY < 0 && targetGateTearProgress <= 0 && tearProgress <= 0.005) {
+        // Always allow scrolling back up to hero when tear hasn't started
+        isGateLocked = false;
+        isHandwritingBusy = false;
+        hasSnappedToAbout = false;
+        if (handwritingLockTimer) {
+          clearTimeout(handwritingLockTimer);
+          handwritingLockTimer = null;
+        }
+        return false;
+      }
+      if (isHandwritingBusy) {
+        return true;
+      }
+
+      targetGateTearProgress = Math.max(0, Math.min(1, targetGateTearProgress + deltaY / 520));
+      if (!tearAnimId) {
+        tearAnimId = requestAnimationFrame(stepGateTear);
+      }
+      return true;
+    }
+
+    function handleScrollTear() {
+      if (hasTriggered || aboutSection.classList.contains('open')) return;
+
+      if (isGateLocked) {
+        const diff = window.scrollY - lockedScrollY;
+        if (diff !== 0) {
+          window.scrollTo({ top: lockedScrollY, behavior: 'instant' });
+          lastScrollY = lockedScrollY;
+          if (diff > 0) applyGateDelta(diff);
+        }
+        return;
+      }
+
+      const currentScrollY = window.scrollY;
+      const scrollingDown = currentScrollY > lastScrollY;
+      lastScrollY = currentScrollY;
+
+      const rect = aboutSection.getBoundingClientRect();
+
+      if (rect.top > window.innerHeight * 0.55) {
+        hasSnappedToAbout = false;
+        if (snapSettleTimer) {
+          clearTimeout(snapSettleTimer);
+          snapSettleTimer = null;
+        }
+      }
+
+      if (isAutoSnapping) {
+        return;
+      }
+
+      if (snapSettleTimer) {
+        clearTimeout(snapSettleTimer);
+        snapSettleTimer = null;
+      }
+
+      if (!isPointerActive && !hasSnappedToAbout && scrollingDown && rect.top < window.innerHeight * 0.45 && rect.top > 12) {
+        snapSettleTimer = setTimeout(() => {
+          snapSettleTimer = null;
+          if (hasTriggered || isPointerActive || isGateLocked || aboutSection.classList.contains('open')) return;
+          const curRect = aboutSection.getBoundingClientRect();
+          if (curRect.top < window.innerHeight * 0.48 && curRect.top > 12) {
+            hasSnappedToAbout = true;
+            isAutoSnapping = true;
+            smoothSnapTo(window.scrollY + curRect.top, 750, lockScrollGate);
+          }
+        }, 140);
+        return;
+      }
+
+      if (scrollingDown && rect.top <= 12) {
+        hasSnappedToAbout = true;
+        lockScrollGate();
+      }
+    }
+
+    function cancelAutoSnap() {
+      if (snapSettleTimer) {
+        clearTimeout(snapSettleTimer);
+        snapSettleTimer = null;
+      }
+      if (isAutoSnapping) {
+        isAutoSnapping = false;
+        if (snapAnimId) {
+          cancelAnimationFrame(snapAnimId);
+          snapAnimId = null;
+        }
+      }
+    }
+
+    window.addEventListener('wheel', (e) => {
+      if (hasTriggered || aboutSection.classList.contains('open')) return;
+      if (isAutoSnapping) {
+        if (e.deltaY < 0) {
+          cancelAutoSnap();
+          hasSnappedToAbout = false;
+          return;
+        }
+        e.preventDefault();
+        return;
+      }
+      if (isGateLocked) {
+        const consumed = applyGateDelta(e.deltaY);
+        if (consumed) {
+          e.preventDefault();
+        }
+      }
+    }, { passive: false });
+
+    window.addEventListener('touchstart', (e) => {
+      if (e.touches && e.touches.length > 0) {
+        gateTouchStartY = e.touches[0].clientY;
+      }
+    }, { passive: true });
+
+    window.addEventListener('touchmove', (e) => {
+      if (hasTriggered || aboutSection.classList.contains('open')) return;
+      if (e.touches && e.touches.length > 0) {
+        const currentY = e.touches[0].clientY;
+        const deltaY = gateTouchStartY !== null ? (gateTouchStartY - currentY) : 0;
+        gateTouchStartY = currentY;
+        if (isAutoSnapping) {
+          if (deltaY < -4) {
+            cancelAutoSnap();
+            hasSnappedToAbout = false;
+            return;
+          }
+          e.preventDefault();
+          return;
+        }
+        if (isGateLocked) {
+          const consumed = applyGateDelta(deltaY);
+          if (consumed) {
+            e.preventDefault();
+          }
+        }
+      }
+    }, { passive: false });
+
+    window.addEventListener('keydown', (e) => {
+      if (hasTriggered || aboutSection.classList.contains('open') || !isGateLocked) return;
+      const downKeys = ['ArrowDown', 'PageDown', ' ', 'End'];
+      const upKeys = ['ArrowUp', 'PageUp', 'Home'];
+      if (downKeys.includes(e.key)) {
+        e.preventDefault();
+        applyGateDelta(90);
+      } else if (upKeys.includes(e.key)) {
+        const consumed = applyGateDelta(-90);
+        if (consumed) e.preventDefault();
+      }
+    });
 
     window.addEventListener('scroll', handleScrollTear, { passive: true });
     handleScrollTear();

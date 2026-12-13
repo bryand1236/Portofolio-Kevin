@@ -1216,9 +1216,48 @@ body.is-loading {
 /* ==========================================================================
    Profile & Academic Section
    ========================================================================== */
+body.page-locked-below-about #works,
+body.page-locked-below-about #achievement,
+body.page-locked-below-about #contact {
+  display: none !important;
+}
+
+body.page-locked-below-about .profile-academic-grid {
+  height: auto;
+  padding-bottom: 0;
+  margin-bottom: 50px;
+}
+
 .about-sticky-frame {
   position: relative;
   width: 100%;
+}
+
+body.page-locked-below-about .about-sticky-frame {
+  position: relative;
+  min-height: 100vh;
+  display: flex;
+  align-items: flex-start;
+  padding-top: 36px;
+}
+
+body.page-locked-below-about .about-sticky-frame .about-section-content {
+  width: 100%;
+}
+
+body.page-locked-below-about .profile-paper-cover {
+  top: 0;
+  bottom: 0;
+  height: 100%;
+}
+
+body.page-locked-below-about .nb-paper-half {
+  justify-content: flex-start;
+}
+
+body.page-locked-below-about .nb-half-content {
+  height: 100vh;
+  justify-content: center;
 }
 
 .profile-academic-grid {
