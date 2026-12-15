@@ -1372,7 +1372,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const carouselRing = document.getElementById('carousel-ring');
   const carouselPrevBtn = document.getElementById('carousel-prev');
   const carouselNextBtn = document.getElementById('carousel-next');
-  const filterBtns = document.querySelectorAll('.filter-btn');
+  const filterBtns = document.querySelectorAll('.filter-btn[data-filter]');
 
   // Details elements
   const detailsCounter = document.getElementById('details-counter');
@@ -1463,17 +1463,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ── Achievement Section Filter & Lightbox Inspection ─────────────
   (function initAchievementSection() {
-    const filterBtns = document.querySelectorAll('.achieve-filter-btn');
-    const certCards = document.querySelectorAll('.cert-card');
+    const filterBtns = document.querySelectorAll('.achieve-filter-btn[data-filter]');
 
-    if (filterBtns.length > 0 && certCards.length > 0) {
+    if (filterBtns.length > 0) {
       filterBtns.forEach((btn) => {
         btn.addEventListener('click', () => {
           filterBtns.forEach((b) => b.classList.remove('active'));
           btn.classList.add('active');
 
           const filterVal = btn.getAttribute('data-filter');
-          certCards.forEach((card) => {
+          document.querySelectorAll('.cert-card').forEach((card) => {
             const cardYear = card.getAttribute('data-year');
             if (filterVal === 'all' || cardYear === filterVal) {
               card.classList.remove('is-hidden');
@@ -1607,19 +1606,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if (detailsCatTag) detailsCatTag.textContent = currentItem.catLabel;
     if (detailsWorkTitle) detailsWorkTitle.textContent = currentItem.title;
     if (detailsWorkDesc) detailsWorkDesc.textContent = currentItem.desc;
-
-    if (detailsToolsList) {
-      detailsToolsList.innerHTML = '';
-      if (Array.isArray(currentItem.tools) && currentItem.tools.length > 0) {
-        currentItem.tools.forEach((t, idx) => {
-          const pill = document.createElement('span');
-          pill.className = 'details-tool-pill';
-          pill.style.animationDelay = `${0.04 + idx * 0.04}s`;
-          pill.textContent = t;
-          detailsToolsList.appendChild(pill);
-        });
-      }
-    }
 
     if (detailsZoomBtn) {
       detailsZoomBtn.onclick = () => openLightbox(currentItem);
@@ -1779,7 +1765,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function switchCategory(targetCategory) {
     if (targetCategory === currentCategory && activeCardsData && activeCardsData.length > 0) return;
 
-    document.querySelectorAll('.filter-btn').forEach((b) => {
+    document.querySelectorAll('.filter-btn[data-filter]').forEach((b) => {
       if (b.dataset.filter === targetCategory) {
         b.classList.add('active');
       } else {
@@ -2313,9 +2299,9 @@ document.addEventListener('DOMContentLoaded', () => {
   // ── Load dynamic projects, certificates & profile from Supabase API ────
   (async function loadDynamicPortfolio() {
     const [projSettled, certSettled, profSettled] = await Promise.allSettled([
-      fetch('/api/projects'),
-      fetch('/api/certificates'),
-      fetch('/api/profile')
+      fetch('/api/projects', { cache: 'no-store' }),
+      fetch('/api/certificates', { cache: 'no-store' }),
+      fetch('/api/profile', { cache: 'no-store' })
     ]);
 
     try {
@@ -2360,7 +2346,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return acc;
           }, {});
           if (filterTabs) {
-            filterTabs.querySelectorAll('.filter-btn').forEach((btn) => {
+            filterTabs.querySelectorAll('.filter-btn[data-filter]').forEach((btn) => {
               const cat = btn.dataset.filter;
               const baseLabel = btn.textContent.replace(/\s*\(\d+\)$/, '');
               const count = cat === 'all' ? WORKS_DATA.length : (counts[cat] || 0);

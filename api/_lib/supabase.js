@@ -55,6 +55,7 @@ async function handleResource(req, res, table, requiredFields, allowedFields = [
   }
 
   if (req.method === 'GET') {
+    res.setHeader('Cache-Control', 'no-store, max-age=0');
     const { data, error } = await supabase
       .from(table)
       .select('*')

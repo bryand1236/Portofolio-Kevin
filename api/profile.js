@@ -16,6 +16,7 @@ module.exports = async function handler(req, res) {
   }
 
   if (req.method === 'GET') {
+    res.setHeader('Cache-Control', 'no-store, max-age=0');
     const { data, error } = await supabase
       .from('profile_settings')
       .select('*')
